@@ -1,0 +1,96 @@
+name: Unreal Project Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/unreal-project.yml"
+      - "GameTest/**"
+      - "tools/**"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (keep Android SDK 36 + NDK 27)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/share/miniconda || true
+          sudo rm -rf /usr/local/lib/android/sdk/ndk/29.* /usr/local/lib/android/sdk/ndk/30.* || true
+          sudo apt-get clean || true
+          docker system prune -af --volumes || true
+          ls /usr/local/lib/android/sdk/ndk
+          df -h /
+
+      - name: Login and pull Unreal image
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u impossible786as --password-stdin
+          time docker pull "$UE_IMAGE"
+          df -h /
+
+      - name: Create map and package Android APK
+        run: |
+          set +e
+          mkdir -p work && cp -r GameTest tools work/ && chmod -R 777 work
+          JDK21="${JAVA_HOME_21_X64:-/usr/lib/jvm/temurin-21-jdk-amd64}"
+          echo "JDK21=$JDK21"
+          docker run --rm --entrypoint /bin/bash \
+            -v "$PWD/work:/work" \
+            -v /usr/local/lib/android/sdk:/opt/android-sdk \
+            -v "$JDK21:/opt/jdk21:ro" \
+            -e ANDROID_HOME=/opt/android-sdk \
+            -e ANDROID_SDK_ROOT=/opt/android-sdk \
+            -e JAVA_HOME=/opt/jdk21 \
+            -e ANDROID_JAVA_HOME=/opt/jdk21 \
+            -e NDKROOT=/opt/android-sdk/ndk/27.3.13750724 \
+            -e ANDROID_NDK_ROOT=/opt/android-sdk/ndk/27.3.13750724 \
+            "$UE_IMAGE" -lc '
+              set +e
+              UE=/home/ue4/UnrealEngine
+              export PATH=/opt/jdk21/bin:$PATH
+              java -version 2>&1 | head -2
+              echo "NDKROOT=$NDKROOT"; ls $NDKROOT | head
+              echo "=== create level via editor python ==="
+              which Xvfb xvfb-run || echo "no xvfb"
+              timeout 900 $UE/Engine/Binaries/Linux/UnrealEditor-Cmd /work/GameTest/GameTest.uproject \
+                -ExecutePythonScript=/work/tools/create_level.py \
+                -unattended -nopause -nosplash -stdout -FullStdOutLogOutput -nullrhi 2>&1 | tee /work/editor.log | tail -60
+              echo "EDITOR_EXIT=${PIPESTATUS[0]}"
+              ls -la /work/GameTest/Content/Maps/ || true
+              if [ ! -f /work/GameTest/Content/Maps/TestMap.umap ]; then
+                echo "MAP_NOT_CREATED"; exit 1
+              fi
+              echo "=== package Android ==="
+              df -h /
+              $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
+                -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
+                -clientconfig=Development -build -cook -stage -pak -package \
+                -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log | tail -80
+              echo "UAT_EXIT=${PIPESTATUS[0]}"
+              find /work -name "*.apk" -exec ls -lh {} \;
+              df -h /
+            '
+          echo "docker exit: $?"
+          find work -name "*.apk" -exec ls -lh {} \; || true
+          grep -E "CREATE_LEVEL|MAP_NOT_CREATED|UAT_EXIT|BUILD SUCCESSFUL|BUILD FAILED" work/editor.log work/uat.log 2>/dev/null | head -20 || true
+          df -h /
+
+      - name: Upload APK and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gametest-android
+          path: |
+            work/out/**/*.apk
+            work/editor.log
+            work/uat.log
+          if-no-files-found: ignore
