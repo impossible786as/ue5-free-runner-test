@@ -1,0 +1,76 @@
+name: Unreal Image Pull Test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/unreal-pull.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner specs
+        run: |
+          echo "=== CPU ==="; nproc
+          echo "=== RAM ==="; free -h
+          echo "=== Disk before cleanup ==="; df -h /
+          docker --version
+          echo "=== Android SDK on runner ==="
+          ls /usr/local/lib/android/sdk 2>/dev/null || echo "no android sdk dir"
+          echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+
+      - name: Free disk space (keep Android SDK)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/share/miniconda || true
+          sudo apt-get clean || true
+          docker system prune -af --volumes || true
+          echo "=== Disk after cleanup ==="; df -h /
+
+      - name: Login to ghcr.io
+        run: |
+          if [ -n "$GHCR_TOKEN" ]; then
+            echo "Using GHCR_TOKEN secret (PAT)"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u impossible786as --password-stdin
+          else
+            echo "GHCR_TOKEN secret not set, trying GITHUB_TOKEN"
+            echo "${{ github.token }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          fi
+
+      - name: Check image manifest access
+        run: |
+          docker manifest inspect "$UE_IMAGE" > /tmp/manifest.json
+          head -c 1000 /tmp/manifest.json; echo
+          echo "MANIFEST ACCESS OK"
+
+      - name: Pull Unreal Engine slim image
+        run: |
+          time docker pull "$UE_IMAGE"
+          docker images
+          df -h /
+
+      - name: Inspect engine inside image
+        run: |
+          docker run --rm --entrypoint /bin/bash "$UE_IMAGE" -lc '
+            echo "=== whoami / pwd ==="; whoami; pwd; ls -la
+            echo "=== Build.version ==="
+            cat /home/ue4/UnrealEngine/Engine/Build/Build.version 2>/dev/null || find / -maxdepth 4 -name Build.version 2>/dev/null | head
+            echo "=== Linux binaries ==="
+            ls /home/ue4/UnrealEngine/Engine/Binaries/Linux 2>/dev/null | head -30
+            echo "=== Android platform files ==="
+            ls /home/ue4/UnrealEngine/Engine/Platforms/Android 2>/dev/null | head -30
+            ls /home/ue4/UnrealEngine/Engine/Extras/Android 2>/dev/null | head -30
+            echo "=== Java / Android env inside image ==="
+            which java || echo "no java"
+            env | grep -i -E "android|java|ndk" || echo "no android/java env"
+          '
