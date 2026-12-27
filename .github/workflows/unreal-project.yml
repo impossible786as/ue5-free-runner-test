@@ -122,7 +122,7 @@ jobs:
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
                 -clientconfig=Development -build -cook -stage -pak -package \
-                -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log | tail -80
+                -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log
               UAT_CODE=${PIPESTATUS[0]}
               echo "UAT_EXIT=$UAT_CODE"
               find /work -name "*.apk" -exec ls -lh {} \;
