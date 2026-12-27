@@ -54,6 +54,17 @@ jobs:
               export PATH=/opt/jdk21/bin:$PATH
               java -version 2>&1 | head -2
               echo "NDKROOT=$NDKROOT"; ls $NDKROOT | head
+              mkdir -p /work/GameTest/Content/Maps
+              echo "=== compile editor module (Linux) ==="
+              ls $UE/Engine/Build/BatchFiles/Linux/ 2>/dev/null | head
+              echo "LINUX_MULTIARCH_ROOT=$LINUX_MULTIARCH_ROOT"
+              which clang clang++ gcc g++ || true
+              $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development \
+                -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload 2>&1 | tee /work/compile.log | tail -50
+              COMPILE_CODE=${PIPESTATUS[0]}
+              echo "COMPILE_EXIT=$COMPILE_CODE"
+              if [ $COMPILE_CODE -ne 0 ]; then exit $COMPILE_CODE; fi
+              ls /work/GameTest/Binaries/Linux/ 2>/dev/null || true
               echo "=== create level via editor python ==="
               which Xvfb xvfb-run || echo "no xvfb"
               timeout 900 $UE/Engine/Binaries/Linux/UnrealEditor-Cmd /work/GameTest/GameTest.uproject \
@@ -96,6 +107,7 @@ jobs:
           ls -lh "$APK"
           TAG="build-${{ github.run_number }}"
           FILES=("$APK")
+          [ -f work/compile.log ] && FILES+=(work/compile.log)
           [ -f work/editor.log ] && FILES+=(work/editor.log)
           [ -f work/uat.log ] && FILES+=(work/uat.log)
           gh release create "$TAG" "${FILES[@]}" \
@@ -112,6 +124,7 @@ jobs:
         with:
           name: gametest-logs
           path: |
+            work/compile.log
             work/editor.log
             work/uat.log
           if-no-files-found: ignore
