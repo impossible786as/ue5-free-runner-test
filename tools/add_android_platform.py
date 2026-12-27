@@ -43,3 +43,11 @@ for rel in [
 ]:
     p = ue / rel
     print(rel, "->", sorted(x.name for x in p.iterdir())[:15] if p.is_dir() else "absent")
+
+# 4) Remove the installed-build marker so UBT accepts a Unique build environment.
+marker = ue / "Engine/Build/InstalledBuild.txt"
+if marker.exists():
+    marker.unlink()
+    print("removed InstalledBuild.txt marker")
+else:
+    print("InstalledBuild.txt already absent")
