@@ -53,6 +53,15 @@ jobs:
           grep -rn "IsEngineInstalled" ue-src/Engine/Source/Programs/UnrealBuildTool --include=*.cs | head -20 || true
           grep -rn "InstalledEngineBuild" ue-src/Engine/Source/Programs --include=*.cs | head -20 || true
 
+      - name: Restore compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/GameTest/Intermediate
+          key: ue-android-intermediate-${{ github.run_id }}
+          restore-keys: |
+            ue-android-intermediate-
+
+
       - name: Create map and package Android APK
         run: |
           set +e
@@ -121,7 +130,7 @@ jobs:
               df -h /
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
-                -clientconfig=Development -build -cook -stage -pak -package \
+                -clientconfig=Development -build -skipbuildeditor -cook -stage -pak -package \
                 -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log
               UAT_CODE=${PIPESTATUS[0]}
               echo "UAT_EXIT=$UAT_CODE"
@@ -135,6 +144,14 @@ jobs:
           grep -E "CREATE_LEVEL|MAP_NOT_CREATED|UAT_EXIT|BUILD SUCCESSFUL|BUILD FAILED" work/editor.log work/uat.log 2>/dev/null | head -20 || true
           df -h /
           exit $DOCKER_EXIT
+
+      - name: Save compile cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work/GameTest/Intermediate
+          key: ue-android-intermediate-${{ github.run_id }}
+
 
       - name: Publish APK to GitHub Release
         if: always()
