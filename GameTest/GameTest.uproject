@@ -1,1 +1,39 @@
-{"Category":"","Description":"PUBG-level mobile battle royale - first test project","EngineAssociation":"5.8","FileVersion":3,"Modules":[{"LoadingPhase":"Default","Name":"GameTest","Type":"Runtime"}],"Plugins":[{"Enabled":true,"Name":"PythonScriptPlugin"},{"Enabled":true,"Name":"EditorScriptingUtilities"}]}
+{
+  "Category": "",
+  "Description": "PUBG-level mobile battle royale - first test project",
+  "EngineAssociation": "5.8",
+  "FileVersion": 3,
+  "Modules": [
+    {
+      "LoadingPhase": "Default",
+      "Name": "GameTest",
+      "Type": "Runtime"
+    }
+  ],
+  "Plugins": [
+    {
+      "Enabled": true,
+      "Name": "PythonScriptPlugin"
+    },
+    {
+      "Enabled": true,
+      "Name": "EditorScriptingUtilities"
+    },
+    {
+      "Enabled": false,
+      "Name": "Takes"
+    },
+    {
+      "Enabled": false,
+      "Name": "LiveLink"
+    },
+    {
+      "Enabled": false,
+      "Name": "TcpMessaging"
+    },
+    {
+      "Enabled": false,
+      "Name": "UdpMessaging"
+    }
+  ]
+}
