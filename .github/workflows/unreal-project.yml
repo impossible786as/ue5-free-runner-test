@@ -80,6 +80,36 @@ jobs:
               if [ ! -f /work/GameTest/Content/Maps/TestMap.umap ]; then
                 echo "MAP_NOT_CREATED"; exit 1
               fi
+              echo "=== InstalledPlatforms before ==="
+              grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
+              echo "=== Android dirs in image ==="
+              ls $UE/Engine/Platforms/Android 2>/dev/null; ls $UE/Engine/Binaries/Android 2>/dev/null | head; ls $UE/Engine/Source/Runtime/Android 2>/dev/null | head
+              find $UE/Engine/Source/ThirdParty -maxdepth 4 -type d -iname "*android*" 2>/dev/null | head -20
+              echo "=== add Android to InstalledPlatforms ==="
+              python3 - <<'PYEOF'
+import pathlib, os
+ue = pathlib.Path("/home/ue4/UnrealEngine")
+ini = ue / "Engine/Config/BaseEngine.ini"
+text = ini.read_text(errors="ignore")
+print("writable:", os.access(ini, os.W_OK))
+if "InstalledPlatforms=Android" not in text and "+InstalledPlatforms=Android" not in text:
+    lines = text.splitlines()
+    out = []
+    done = False
+    for line in lines:
+        out.append(line)
+        if not done and line.strip() == "[InstalledPlatforms]":
+            out.append("InstalledPlatforms=Android")
+            done = True
+    if not done:
+        out += ["", "[InstalledPlatforms]", "InstalledPlatforms=Linux", "InstalledPlatforms=Android"]
+    ini.write_text("\n".join(out) + "\n")
+    print("added Android, section found:", done)
+else:
+    print("Android already listed")
+PYEOF
+              echo "=== InstalledPlatforms after ==="
+              grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
               echo "=== package Android ==="
               df -h /
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
