@@ -2,14 +2,9 @@ name: Unreal Project Android APK
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/unreal-project.yml"
-      - "GameTest/**"
-      - "tools/**"
 
 permissions:
-  contents: read
+  contents: write
   packages: read
 
 jobs:
@@ -84,13 +79,36 @@ jobs:
           grep -E "CREATE_LEVEL|MAP_NOT_CREATED|UAT_EXIT|BUILD SUCCESSFUL|BUILD FAILED" work/editor.log work/uat.log 2>/dev/null | head -20 || true
           df -h /
 
-      - name: Upload APK and logs
+      - name: Publish APK to GitHub Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find work/out -name "*.apk" 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then
+            echo "No APK produced, nothing to release"
+            exit 0
+          fi
+          ls -lh "$APK"
+          TAG="build-${{ github.run_number }}"
+          FILES=("$APK")
+          [ -f work/editor.log ] && FILES+=(work/editor.log)
+          [ -f work/uat.log ] && FILES+=(work/uat.log)
+          gh release create "$TAG" "${FILES[@]}" \
+            --repo "${{ github.repository }}" \
+            --title "GameTest APK build ${{ github.run_number }}" \
+            --notes "Android test build from workflow run ${{ github.run_number }}. Install the APK on your phone to test." \
+            --target "${{ github.sha }}" \
+          || gh release upload "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" --clobber
+          echo "RELEASE_TAG=$TAG"
+
+      - name: Upload logs only (small)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gametest-android
+          name: gametest-logs
           path: |
-            work/out/**/*.apk
             work/editor.log
             work/uat.log
           if-no-files-found: ignore
+          retention-days: 7
