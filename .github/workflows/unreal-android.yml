@@ -1,0 +1,136 @@
+name: Unreal Android Build Test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/unreal-android.yml"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host Android SDK and JDK inventory
+        run: |
+          echo "=== SDK platforms ==="; ls /usr/local/lib/android/sdk/platforms 2>/dev/null || true
+          echo "=== build-tools ==="; ls /usr/local/lib/android/sdk/build-tools 2>/dev/null || true
+          echo "=== NDKs ==="; ls /usr/local/lib/android/sdk/ndk 2>/dev/null || true
+          echo "=== JDKs ==="; ls /usr/lib/jvm 2>/dev/null || true
+          ls "$JAVA_HOME_21_X64" 2>/dev/null || true
+          echo "JAVA_HOME_21_X64=$JAVA_HOME_21_X64"
+
+      - name: Free disk space (keep Android SDK)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/share/miniconda || true
+          sudo apt-get clean || true
+          docker system prune -af --volumes || true
+          df -h /
+
+      - name: Login and pull Unreal image
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u impossible786as --password-stdin
+          time docker pull "$UE_IMAGE"
+          df -h /
+
+      - name: Deep inspect Android support in image
+        run: |
+          mkdir -p work && chmod 777 work
+          docker run --rm --entrypoint /bin/bash "$UE_IMAGE" -lc '
+            UE=/home/ue4/UnrealEngine
+            echo "=== root listing ==="; ls $UE
+            echo "=== Platforms ==="; ls $UE/Engine/Platforms 2>/dev/null || echo none
+            echo "=== Platforms/Android ==="; ls -la $UE/Engine/Platforms/Android 2>/dev/null || echo none
+            echo "=== Build/Android ==="; ls $UE/Engine/Build/Android 2>/dev/null | head -40 || echo none
+            echo "=== Extras/Android ==="; ls $UE/Engine/Extras/Android 2>/dev/null | head -40 || echo none
+            echo "=== android-named dirs (depth 4) ==="
+            find $UE/Engine -maxdepth 4 -iname "*android*" 2>/dev/null | head -60
+            echo "=== Templates ==="
+            ls $UE/Templates 2>/dev/null || ls $UE/Engine/Templates 2>/dev/null || echo "no templates dir"
+            find $UE -maxdepth 3 -type d -name "TP_*" 2>/dev/null | head -20
+            echo "=== Editor binaries ==="
+            ls $UE/Engine/Binaries/Linux/UnrealEditor* 2>/dev/null | head
+            ls $UE/Engine/Build/BatchFiles/RunUAT.sh 2>/dev/null || echo "no RunUAT.sh"
+            echo "=== Android_SDK.json ==="
+            cat $UE/Engine/Config/Android/Android_SDK.json 2>/dev/null || echo none
+          '
+
+      - name: Attempt Android package of ThirdPerson template
+        run: |
+          set +e
+          JDK21="${JAVA_HOME_21_X64:-/usr/lib/jvm/java-21-openjdk-amd64}"
+          echo "Using host JDK21: $JDK21"
+          ls "$JDK21/bin/java" || JDK21=$(ls -d /usr/lib/jvm/*21* 2>/dev/null | head -1)
+          echo "Resolved JDK21: $JDK21"
+          docker run --rm --entrypoint /bin/bash \
+            -v "$PWD/work:/work" \
+            -v /usr/local/lib/android/sdk:/opt/android-sdk \
+            -v "$JDK21:/opt/jdk21:ro" \
+            -e ANDROID_HOME=/opt/android-sdk \
+            -e ANDROID_SDK_ROOT=/opt/android-sdk \
+            -e JAVA_HOME=/opt/jdk21 \
+            -e ANDROID_JAVA_HOME=/opt/jdk21 \
+            "$UE_IMAGE" -lc '
+              set +e
+              UE=/home/ue4/UnrealEngine
+              export PATH=/opt/jdk21/bin:$PATH
+              java -version 2>&1 | head -3
+              echo "=== SDK components ==="
+              ls /opt/android-sdk/platforms; ls /opt/android-sdk/build-tools; ls /opt/android-sdk/ndk
+              NDK_DIR=$(ls -d /opt/android-sdk/ndk/27.2.* 2>/dev/null | head -1)
+              if [ -z "$NDK_DIR" ]; then NDK_DIR=$(ls -d /opt/android-sdk/ndk/* 2>/dev/null | sort -V | tail -1); fi
+              export NDKROOT="$NDK_DIR" ANDROID_NDK_ROOT="$NDK_DIR"
+              echo "NDKROOT=$NDKROOT"
+              TPL=$(find $UE -maxdepth 3 -type d -name "TP_ThirdPerson*" 2>/dev/null | head -1)
+              echo "Template: $TPL"
+              if [ -z "$TPL" ]; then echo "NO_TEMPLATE_FOUND"; exit 0; fi
+              if [ ! -d "$UE/Engine/Build/Android" ]; then echo "NO_ANDROID_BUILD_DIR"; exit 0; fi
+              rm -rf /work/GameTest
+              cp -r "$TPL" /work/GameTest
+              ls /work/GameTest
+              UPROJ=$(ls /work/GameTest/*.uproject | head -1)
+              echo "UProject: $UPROJ"
+              mkdir -p /work/GameTest/Config
+              cat >> /work/GameTest/Config/DefaultEngine.ini <<INI
+
+          [/Script/AndroidRuntimeSettings.AndroidRuntimeSettings]
+          PackageName=com.gamedev.testgame
+          MinSDKVersion=26
+          TargetSDKVersion=35
+          bBuildForArm64=True
+          bBuildForX8664=False
+          bSupportsVulkan=True
+          INI
+              df -h /
+              $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
+                -project="$UPROJ" -noP4 -platform=Android -cookflavor=ASTC \
+                -clientconfig=Development -build -cook -stage -pak -package \
+                -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log
+              echo "UAT_EXIT=${PIPESTATUS[0]}"
+              echo "=== outputs ==="
+              find /work -name "*.apk" -o -name "*.aab" 2>/dev/null
+              df -h /
+            '
+          echo "docker exit: $?"
+          ls -la work/ || true
+          find work -name "*.apk" -exec ls -lh {} \; || true
+          df -h /
+
+      - name: Upload APK and UAT log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-output
+          path: |
+            work/out/**/*.apk
+            work/uat.log
+          if-no-files-found: ignore
