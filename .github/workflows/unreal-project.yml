@@ -70,14 +70,18 @@ jobs:
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
                 -clientconfig=Development -build -cook -stage -pak -package \
                 -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log | tail -80
-              echo "UAT_EXIT=${PIPESTATUS[0]}"
+              UAT_CODE=${PIPESTATUS[0]}
+              echo "UAT_EXIT=$UAT_CODE"
               find /work -name "*.apk" -exec ls -lh {} \;
               df -h /
+              exit $UAT_CODE
             '
-          echo "docker exit: $?"
+          DOCKER_EXIT=$?
+          echo "docker exit: $DOCKER_EXIT"
           find work -name "*.apk" -exec ls -lh {} \; || true
           grep -E "CREATE_LEVEL|MAP_NOT_CREATED|UAT_EXIT|BUILD SUCCESSFUL|BUILD FAILED" work/editor.log work/uat.log 2>/dev/null | head -20 || true
           df -h /
+          exit $DOCKER_EXIT
 
       - name: Publish APK to GitHub Release
         if: always()
