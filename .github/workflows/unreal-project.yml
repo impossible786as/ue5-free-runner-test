@@ -45,8 +45,13 @@ jobs:
           AUTH=$(printf 'x-access-token:%s' "$GHCR_TOKEN" | base64 -w0)
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" clone --depth 1 --branch 5.8.4-release --filter=blob:none --sparse https://github.com/EpicGames/UnrealEngine.git ue-src
           cd ue-src
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online Engine/Binaries/DotNET/GitDependencies
           cd ..
+          echo "=== fetch Android binary dependencies ==="
+          cd ue-src
+          dotnet Engine/Binaries/DotNET/GitDependencies/GitDependencies.dll --include=Android --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force || echo "GitDependencies failed"
+          cd ..
+          find ue-src/Engine/Source/ThirdParty/ICU -name "*.a" | head; find ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" | head
           du -sh ue-src; df -h /
           ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
           echo "=== IsEngineInstalled definition ==="
