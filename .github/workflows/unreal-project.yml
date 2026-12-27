@@ -49,6 +49,9 @@ jobs:
           cd ..
           du -sh ue-src; df -h /
           ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
+          echo "=== IsEngineInstalled definition ==="
+          grep -rn "IsEngineInstalled" ue-src/Engine/Source/Programs/UnrealBuildTool --include=*.cs | head -20 || true
+          grep -rn "InstalledEngineBuild" ue-src/Engine/Source/Programs --include=*.cs | head -20 || true
 
       - name: Create map and package Android APK
         run: |
@@ -111,6 +114,9 @@ jobs:
               python3 /work/tools/add_android_platform.py
               echo "=== InstalledPlatforms after ==="
               grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
+              echo "=== installed markers ==="
+              ls $UE/Engine/Build/ | head -30
+              find $UE/Engine/Build $UE/Engine/Binaries -maxdepth 3 -iname "*installed*" 2>/dev/null | head -20
               echo "=== package Android ==="
               df -h /
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
