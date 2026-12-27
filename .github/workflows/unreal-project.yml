@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-5.8.4
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +21,9 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/share/miniconda || true
           sudo rm -rf /usr/local/lib/android/sdk/ndk/29.* /usr/local/lib/android/sdk/ndk/30.* || true
+          sudo rm -rf /opt/hostedtoolcache /usr/local/share/chromium /opt/microsoft /usr/share/az_* /opt/az /usr/local/aws-cli /usr/local/aws-sam-cli || true
+          for d in /usr/local/lib/android/sdk/platforms/android-*; do [ "$d" = "/usr/local/lib/android/sdk/platforms/android-36" ] || sudo rm -rf "$d"; done
+          for d in /usr/local/lib/android/sdk/build-tools/*; do [ "$d" = "/usr/local/lib/android/sdk/build-tools/36.0.0" ] || sudo rm -rf "$d"; done
           sudo apt-get clean || true
           docker system prune -af --volumes || true
           ls /usr/local/lib/android/sdk/ndk
@@ -29,7 +32,9 @@ jobs:
       - name: Login and pull Unreal image
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u impossible786as --password-stdin
+          docker manifest inspect "$UE_IMAGE" > /tmp/manifest.json && python3 -c "import json; d=json.load(open('/tmp/manifest.json')); layers=d.get('layers',[]); print('manifest layers',len(layers),'compressed GB',round(sum(l.get('size',0) for l in layers)/1e9,2))" || echo "manifest inspect failed"
           time docker pull "$UE_IMAGE"
+          docker images
           df -h /
 
       - name: Create map and package Android APK
@@ -102,7 +107,7 @@ jobs:
           APK=$(find work/out -name "*.apk" 2>/dev/null | head -1)
           if [ -z "$APK" ]; then
             echo "No APK produced, nothing to release"
-            exit 0
+            exit 1
           fi
           ls -lh "$APK"
           TAG="build-${{ github.run_number }}"
