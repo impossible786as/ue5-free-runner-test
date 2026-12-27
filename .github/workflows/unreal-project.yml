@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-5.8.4
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +37,19 @@ jobs:
           docker images
           df -h /
 
+      - name: Sparse-clone Epic source (Android platform files)
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          set -e
+          AUTH=$(printf 'x-access-token:%s' "$GHCR_TOKEN" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" clone --depth 1 --branch 5.8.4-release --filter=blob:none --sparse https://github.com/EpicGames/UnrealEngine.git ue-src
+          cd ue-src
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online
+          cd ..
+          du -sh ue-src; df -h /
+          ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
+
       - name: Create map and package Android APK
         run: |
           set +e
@@ -47,6 +60,7 @@ jobs:
             -v "$PWD/work:/work" \
             -v /usr/local/lib/android/sdk:/opt/android-sdk \
             -v "$JDK21:/opt/jdk21:ro" \
+            -v "$PWD/ue-src/Engine:/ue-overlay:ro" \
             -e ANDROID_HOME=/opt/android-sdk \
             -e ANDROID_SDK_ROOT=/opt/android-sdk \
             -e JAVA_HOME=/opt/jdk21 \
@@ -85,6 +99,14 @@ jobs:
               echo "=== Android dirs in image ==="
               ls $UE/Engine/Platforms/Android 2>/dev/null; ls $UE/Engine/Binaries/Android 2>/dev/null | head; ls $UE/Engine/Source/Runtime/Android 2>/dev/null | head
               find $UE/Engine/Source/ThirdParty -maxdepth 4 -type d -iname "*android*" 2>/dev/null | head -20
+              echo "=== overlay missing Android source files ==="
+              cp -rn /ue-overlay/Source/. $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
+              cp -rn /ue-overlay/Platforms/. $UE/Engine/Platforms/ 2>/dev/null; echo "platforms overlay done"
+              cp -rn /ue-overlay/Build/. $UE/Engine/Build/ 2>/dev/null; echo "build overlay done"
+              mkdir -p $UE/Engine/Extras/Android && cp -rn /ue-overlay/Extras/Android/. $UE/Engine/Extras/Android/ 2>/dev/null; echo "extras overlay done"
+              cp -rn /ue-overlay/Plugins/. $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
+              ls $UE/Engine/Source/ThirdParty/GoogleGameSDK
+              df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
               echo "=== InstalledPlatforms after ==="
