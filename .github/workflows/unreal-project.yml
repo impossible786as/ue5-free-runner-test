@@ -145,7 +145,6 @@ jobs:
               find $UE/Engine/Source/ThirdParty -type d \( -iname "x64" -o -iname "x86" -o -iname "x86_64" -o -iname "armv7" -o -iname "armeabi-v7a" -o -iname "Win64" -o -iname "Mac" -o -iname "IOS" -o -iname "TVOS" \) -exec rm -rf {} + 2>/dev/null; echo "pruned non-arm64 libs"
               rm -rf $UE/Engine/DerivedDataCache $UE/Engine/Saved 2>/dev/null; echo "pruned DDC"
               find $UE/Engine -name "*.debug" -delete 2>/dev/null; find $UE/Engine -name "*.sym" -delete 2>/dev/null; echo "pruned debug symbols"
-              find $UE/Engine/Source/ThirdParty -type d \( -iname "Linux" -o -iname "Unix" \) -path "*lib*" -exec rm -rf {} + 2>/dev/null; echo "pruned linux libs"
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
