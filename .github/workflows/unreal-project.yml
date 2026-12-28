@@ -130,7 +130,9 @@ jobs:
               mkdir -p $UE/Engine/Extras/Android && python3 /work/tools/overlay_move.py /ue-src/Engine/Extras/Android $UE/Engine/Extras/Android 2>/dev/null; echo "extras overlay done"
               python3 /work/tools/overlay_move.py /ue-src/Engine/Plugins $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
               ls $UE/Engine/Source/ThirdParty/GoogleGameSDK
-              rm -rf /ue-src/Engine/Plugins /ue-src/Engine/Platforms 2>/dev/null; echo "pruned clone"
+              rm -rf /ue-src/* 2>/dev/null; echo "pruned clone"
+              find $UE/Engine/Source/ThirdParty -type d \( -iname "x64" -o -iname "x86" -o -iname "x86_64" -o -iname "armv7" -o -iname "armeabi-v7a" -o -iname "Win64" -o -iname "Mac" -o -iname "IOS" -o -iname "TVOS" \) -exec rm -rf {} + 2>/dev/null; echo "pruned non-arm64 libs"
+              rm -rf $UE/Engine/DerivedDataCache $UE/Engine/Saved 2>/dev/null; echo "pruned DDC"
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
@@ -144,7 +146,7 @@ jobs:
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
                 -clientconfig=Development -build -skipbuildeditor -cook -stage -pak -package \
-                -archive -archivedirectory=/work/out -utf8output 2>&1 | tee /work/uat.log
+                -archive -archivedirectory=/work/out -utf8output -AdditionalCookerOptions="-DDC-ForceMemoryCache" 2>&1 | tee /work/uat.log
               UAT_CODE=${PIPESTATUS[0]}
               echo "UAT_EXIT=$UAT_CODE"
               find /work -name "*.apk" -exec ls -lh {} \;
