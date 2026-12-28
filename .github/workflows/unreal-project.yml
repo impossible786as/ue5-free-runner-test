@@ -124,11 +124,11 @@ jobs:
               find /ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" 2>/dev/null | head -5
               echo "=== overlay missing Android source files ==="
               find /ue-src/Engine -exec touch -t 202501010000 {} + 2>/dev/null; echo "overlay timestamps fixed"
-              cp -rn --preserve=timestamps /ue-src/Engine/Source/. $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
-              cp -rn --preserve=timestamps /ue-src/Engine/Platforms/. $UE/Engine/Platforms/ 2>/dev/null; echo "platforms overlay done"
-              cp -rn --preserve=timestamps /ue-src/Engine/Build/. $UE/Engine/Build/ 2>/dev/null; echo "build overlay done"
-              mkdir -p $UE/Engine/Extras/Android && cp -rn --preserve=timestamps /ue-src/Engine/Extras/Android/. $UE/Engine/Extras/Android/ 2>/dev/null; echo "extras overlay done"
-              cp -rn --preserve=timestamps /ue-src/Engine/Plugins/. $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
+              python3 /work/tools/overlay_move.py /ue-src/Engine/Source $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
+              python3 /work/tools/overlay_move.py /ue-src/Engine/Platforms $UE/Engine/Platforms/ 2>/dev/null; echo "platforms overlay done"
+              python3 /work/tools/overlay_move.py /ue-src/Engine/Build $UE/Engine/Build/ 2>/dev/null; echo "build overlay done"
+              mkdir -p $UE/Engine/Extras/Android && python3 /work/tools/overlay_move.py /ue-src/Engine/Extras/Android $UE/Engine/Extras/Android 2>/dev/null; echo "extras overlay done"
+              python3 /work/tools/overlay_move.py /ue-src/Engine/Plugins $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
               ls $UE/Engine/Source/ThirdParty/GoogleGameSDK
               rm -rf /ue-src/Engine/Plugins /ue-src/Engine/Platforms 2>/dev/null; echo "pruned clone"
               df -h /
