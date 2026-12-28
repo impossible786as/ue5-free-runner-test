@@ -47,6 +47,7 @@ jobs:
           cd ue-src
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online Engine/Binaries/DotNET/GitDependencies
           cd ..
+          chmod -R 777 ue-src
           du -sh ue-src; df -h /
           ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
           echo "=== IsEngineInstalled definition ==="
