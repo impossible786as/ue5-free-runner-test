@@ -73,6 +73,7 @@ jobs:
             -v /usr/local/lib/android/sdk:/opt/android-sdk \
             -v "$JDK21:/opt/jdk21:ro" \
             -v "$PWD/ue-src:/ue-src" \
+            -v /usr/share/dotnet:/opt/host-dotnet:ro \
             -e ANDROID_HOME=/opt/android-sdk \
             -e ANDROID_SDK_ROOT=/opt/android-sdk \
             -e JAVA_HOME=/opt/jdk21 \
@@ -112,8 +113,8 @@ jobs:
               ls $UE/Engine/Platforms/Android 2>/dev/null; ls $UE/Engine/Binaries/Android 2>/dev/null | head; ls $UE/Engine/Source/Runtime/Android 2>/dev/null | head
               find $UE/Engine/Source/ThirdParty -maxdepth 4 -type d -iname "*android*" 2>/dev/null | head -20
               echo "=== fetch Android binary dependencies (in container) ==="
-              GD=$(find $UE/Engine/Binaries/DotNET -iname "GitDependencies.dll" 2>/dev/null | head -1); echo "GD=$GD"
-              DOTNET_BIN=$(find $UE/Engine/Binaries/ThirdParty/DotNet -name dotnet -type f 2>/dev/null | head -1); echo "DOTNET_BIN=$DOTNET_BIN"
+              GD=$(find /ue-src/Engine/Binaries/DotNET $UE/Engine/Binaries/DotNET -iname "GitDependencies.dll" 2>/dev/null | head -1); echo "GD=$GD"; ls /ue-src/Engine/Binaries/DotNET/GitDependencies/ 2>/dev/null | head
+              DOTNET_BIN=$(find $UE/Engine/Binaries/ThirdParty/DotNet -path "*linux-x64*" -name dotnet -type f 2>/dev/null | head -1); [ -z "$DOTNET_BIN" ] && DOTNET_BIN=/opt/host-dotnet/dotnet; echo "DOTNET_BIN=$DOTNET_BIN"
               if [ -n "$GD" ] && [ -n "$DOTNET_BIN" ]; then
                 (cd /ue-src && $DOTNET_BIN $GD --include=Android --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force) || echo "GitDependencies failed"
               fi
