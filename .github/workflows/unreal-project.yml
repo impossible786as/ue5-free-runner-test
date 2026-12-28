@@ -47,11 +47,6 @@ jobs:
           cd ue-src
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online Engine/Binaries/DotNET/GitDependencies
           cd ..
-          echo "=== fetch Android binary dependencies ==="
-          cd ue-src
-          dotnet Engine/Binaries/DotNET/GitDependencies/GitDependencies.dll --include=Android --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force || echo "GitDependencies failed"
-          cd ..
-          find ue-src/Engine/Source/ThirdParty/ICU -name "*.a" | head; find ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" | head
           du -sh ue-src; df -h /
           ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
           echo "=== IsEngineInstalled definition ==="
@@ -77,7 +72,7 @@ jobs:
             -v "$PWD/work:/work" \
             -v /usr/local/lib/android/sdk:/opt/android-sdk \
             -v "$JDK21:/opt/jdk21:ro" \
-            -v "$PWD/ue-src/Engine:/ue-overlay:ro" \
+            -v "$PWD/ue-src:/ue-src" \
             -e ANDROID_HOME=/opt/android-sdk \
             -e ANDROID_SDK_ROOT=/opt/android-sdk \
             -e JAVA_HOME=/opt/jdk21 \
@@ -116,12 +111,21 @@ jobs:
               echo "=== Android dirs in image ==="
               ls $UE/Engine/Platforms/Android 2>/dev/null; ls $UE/Engine/Binaries/Android 2>/dev/null | head; ls $UE/Engine/Source/Runtime/Android 2>/dev/null | head
               find $UE/Engine/Source/ThirdParty -maxdepth 4 -type d -iname "*android*" 2>/dev/null | head -20
+              echo "=== fetch Android binary dependencies (in container) ==="
+              GD=$(find $UE/Engine/Binaries/DotNET -iname "GitDependencies.dll" 2>/dev/null | head -1); echo "GD=$GD"
+              DOTNET_BIN=$(find $UE/Engine/Binaries/ThirdParty/DotNet -name dotnet -type f 2>/dev/null | head -1); echo "DOTNET_BIN=$DOTNET_BIN"
+              if [ -n "$GD" ] && [ -n "$DOTNET_BIN" ]; then
+                (cd /ue-src && $DOTNET_BIN $GD --include=Android --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force) || echo "GitDependencies failed"
+              fi
+              find /ue-src/Engine/Source/ThirdParty/ICU -name "*.a" 2>/dev/null | head -5
+              find /ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" 2>/dev/null | head -5
               echo "=== overlay missing Android source files ==="
-              cp -rn /ue-overlay/Source/. $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
-              cp -rn /ue-overlay/Platforms/. $UE/Engine/Platforms/ 2>/dev/null; echo "platforms overlay done"
-              cp -rn /ue-overlay/Build/. $UE/Engine/Build/ 2>/dev/null; echo "build overlay done"
-              mkdir -p $UE/Engine/Extras/Android && cp -rn /ue-overlay/Extras/Android/. $UE/Engine/Extras/Android/ 2>/dev/null; echo "extras overlay done"
-              cp -rn /ue-overlay/Plugins/. $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
+              find /ue-src/Engine -exec touch -t 202501010000 {} + 2>/dev/null; echo "overlay timestamps fixed"
+              cp -rn --preserve=timestamps /ue-src/Engine/Source/. $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
+              cp -rn --preserve=timestamps /ue-src/Engine/Platforms/. $UE/Engine/Platforms/ 2>/dev/null; echo "platforms overlay done"
+              cp -rn --preserve=timestamps /ue-src/Engine/Build/. $UE/Engine/Build/ 2>/dev/null; echo "build overlay done"
+              mkdir -p $UE/Engine/Extras/Android && cp -rn --preserve=timestamps /ue-src/Engine/Extras/Android/. $UE/Engine/Extras/Android/ 2>/dev/null; echo "extras overlay done"
+              cp -rn --preserve=timestamps /ue-src/Engine/Plugins/. $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
               ls $UE/Engine/Source/ThirdParty/GoogleGameSDK
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
