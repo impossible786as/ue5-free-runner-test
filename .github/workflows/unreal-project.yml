@@ -73,6 +73,7 @@ jobs:
           df -h /
 
       - name: Create map and package Android APK
+        timeout-minutes: 125
         run: |
           set +e
           mkdir -p work && cp -r GameTest tools work/ && chmod -R 777 work
