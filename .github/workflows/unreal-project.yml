@@ -116,7 +116,7 @@ jobs:
               GD=$(find /ue-src/Engine/Binaries/DotNET $UE/Engine/Binaries/DotNET -path "*linux-x64*" -iname "GitDependencies.dll" 2>/dev/null | head -1); echo "GD=$GD"; ls /ue-src/Engine/Binaries/DotNET/GitDependencies/ 2>/dev/null | head
               DOTNET_BIN=$(find $UE/Engine/Binaries/ThirdParty/DotNet -path "*linux-x64*" -name dotnet -type f 2>/dev/null | head -1); [ -z "$DOTNET_BIN" ] && DOTNET_BIN=/opt/host-dotnet/dotnet; echo "DOTNET_BIN=$DOTNET_BIN"
               if [ -n "$GD" ] && [ -n "$DOTNET_BIN" ]; then
-                (cd /ue-src && $DOTNET_BIN $GD --include=Android --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force) || echo "GitDependencies failed"
+                (cd /ue-src && $DOTNET_BIN $GD --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force) || echo "GitDependencies failed"
               fi
               find /ue-src/Engine/Source/ThirdParty/ICU -name "*.a" 2>/dev/null | head -5
               find /ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" 2>/dev/null | head -5
