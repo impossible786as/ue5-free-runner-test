@@ -76,6 +76,8 @@ jobs:
             -v "$JDK21:/opt/jdk21:ro" \
             -v "$PWD/ue-src:/ue-src" \
             -v /usr/share/dotnet:/opt/host-dotnet:ro \
+            -v /etc/ssl/certs:/etc/ssl/certs:ro \
+            -v /etc/ca-certificates:/etc/ca-certificates:ro \
             -e ANDROID_HOME=/opt/android-sdk \
             -e ANDROID_SDK_ROOT=/opt/android-sdk \
             -e JAVA_HOME=/opt/jdk21 \
