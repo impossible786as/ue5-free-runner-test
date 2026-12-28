@@ -47,6 +47,7 @@ jobs:
           cd ue-src
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $AUTH" sparse-checkout set Engine/Source Engine/Platforms Engine/Build Engine/Extras/Android Engine/Plugins/Runtime Engine/Plugins/Online Engine/Binaries/DotNET/GitDependencies
           cd ..
+          rm -rf ue-src/.git /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/sources || true
           chmod -R 777 ue-src
           du -sh ue-src; df -h /
           ls ue-src/Engine/Source/ThirdParty/GoogleGameSDK
@@ -117,7 +118,7 @@ jobs:
               GD=$(find /ue-src/Engine/Binaries/DotNET $UE/Engine/Binaries/DotNET -path "*linux-x64*" -iname "GitDependencies.dll" 2>/dev/null | head -1); echo "GD=$GD"; ls /ue-src/Engine/Binaries/DotNET/GitDependencies/ 2>/dev/null | head
               DOTNET_BIN=$(find $UE/Engine/Binaries/ThirdParty/DotNet -path "*linux-x64*" -name dotnet -type f 2>/dev/null | head -1); [ -z "$DOTNET_BIN" ] && DOTNET_BIN=/opt/host-dotnet/dotnet; echo "DOTNET_BIN=$DOTNET_BIN"
               if [ -n "$GD" ] && [ -n "$DOTNET_BIN" ]; then
-                (cd /ue-src && $DOTNET_BIN $GD --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --force) || echo "GitDependencies failed"
+                (cd /ue-src && $DOTNET_BIN $GD --exclude=Win64 --exclude=Mac --exclude=IOS --exclude=Linux --exclude=Win32 --exclude=TVOS --exclude=VisionOS --exclude=Content --exclude=Templates --exclude=FeaturePacks --exclude=Samples --exclude=Documentation --force) || echo "GitDependencies failed"
               fi
               find /ue-src/Engine/Source/ThirdParty/ICU -name "*.a" 2>/dev/null | head -5
               find /ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" 2>/dev/null | head -5
@@ -129,6 +130,7 @@ jobs:
               mkdir -p $UE/Engine/Extras/Android && cp -rn --preserve=timestamps /ue-src/Engine/Extras/Android/. $UE/Engine/Extras/Android/ 2>/dev/null; echo "extras overlay done"
               cp -rn --preserve=timestamps /ue-src/Engine/Plugins/. $UE/Engine/Plugins/ 2>/dev/null; echo "plugins overlay done"
               ls $UE/Engine/Source/ThirdParty/GoogleGameSDK
+              rm -rf /ue-src/Engine/Plugins /ue-src/Engine/Platforms 2>/dev/null; echo "pruned clone"
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
