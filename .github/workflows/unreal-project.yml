@@ -10,7 +10,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 360
     env:
       UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
@@ -73,7 +73,7 @@ jobs:
           df -h /
 
       - name: Create map and package Android APK
-        timeout-minutes: 125
+        timeout-minutes: 340
         run: |
           set +e
           mkdir -p work && cp -r GameTest tools work/ && chmod -R 777 work
