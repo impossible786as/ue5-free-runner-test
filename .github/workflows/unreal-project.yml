@@ -143,7 +143,7 @@ jobs:
               echo "=== installed markers ==="
               ls $UE/Engine/Build/ | head -30
               find $UE/Engine/Build $UE/Engine/Binaries -maxdepth 3 -iname "*installed*" 2>/dev/null | head -20
-              rm -rf /work/GameTest/Intermediate/Android/arm64/jni 2>/dev/null; chmod -R a+rwX /work/GameTest/Intermediate 2>/dev/null; echo "jni pruned, intermediate chmod done"
+              rm -rf /work/GameTest/Intermediate/Android/arm64/jni /work/GameTest/Intermediate/Android/arm64/gradle 2>/dev/null; chmod -R a+rwX /work/GameTest/Intermediate 2>/dev/null; echo "jni pruned, intermediate chmod done"
               echo "=== package Android ==="
               df -h /
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
