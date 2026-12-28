@@ -64,6 +64,14 @@ jobs:
             ue-android-intermediate-
 
 
+      - name: Prune restored cache (disk)
+        run: |
+          du -sh work/GameTest/Intermediate 2>/dev/null || true
+          rm -rf work/GameTest/Intermediate/Android work/GameTest/Intermediate/Cooked work/GameTest/Saved 2>/dev/null || true
+          find work/GameTest/Intermediate -type d -iname "*vulkan*" -exec rm -rf {} + 2>/dev/null || true
+          du -sh work/GameTest/Intermediate 2>/dev/null || true
+          df -h /
+
       - name: Create map and package Android APK
         run: |
           set +e
@@ -135,6 +143,8 @@ jobs:
               rm -rf /ue-src/* 2>/dev/null; echo "pruned clone"
               find $UE/Engine/Source/ThirdParty -type d \( -iname "x64" -o -iname "x86" -o -iname "x86_64" -o -iname "armv7" -o -iname "armeabi-v7a" -o -iname "Win64" -o -iname "Mac" -o -iname "IOS" -o -iname "TVOS" \) -exec rm -rf {} + 2>/dev/null; echo "pruned non-arm64 libs"
               rm -rf $UE/Engine/DerivedDataCache $UE/Engine/Saved 2>/dev/null; echo "pruned DDC"
+              find $UE/Engine -name "*.debug" -delete 2>/dev/null; find $UE/Engine -name "*.sym" -delete 2>/dev/null; echo "pruned debug symbols"
+              find $UE/Engine/Source/ThirdParty -type d \( -iname "Linux" -o -iname "Unix" \) -path "*lib*" -exec rm -rf {} + 2>/dev/null; echo "pruned linux libs"
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
@@ -167,7 +177,10 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: work/GameTest/Intermediate
+          path: |
+            work/GameTest/Intermediate
+            !work/GameTest/Intermediate/Android
+            !work/GameTest/Intermediate/Cooked
           key: ue-android-intermediate-${{ github.run_id }}
 
 
