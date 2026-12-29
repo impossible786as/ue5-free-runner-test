@@ -59,7 +59,10 @@ jobs:
       - name: Restore compile cache
         uses: actions/cache/restore@v4
         with:
-          path: work/GameTest/Intermediate
+          path: |
+            work/GameTest/Intermediate
+            !work/GameTest/Intermediate/Android
+            !work/GameTest/Intermediate/Cooked
           key: ue-android-intermediate-${{ github.run_id }}
           restore-keys: |
             ue-android-intermediate-
