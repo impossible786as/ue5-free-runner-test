@@ -204,12 +204,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(find work/out -name "*.apk" 2>/dev/null | head -1)
+          echo "=== APK candidates under work/out ==="
+          find work/out -name "*.apk" -exec ls -lh {} \; 2>/dev/null || true
+          # Shipping also emits an AFS_ helper APK (~5 MB) that sorts first;
+          # never publish it. Prefer GameTest*.apk, else largest non-AFS APK.
+          APK=$(find work/out -name "GameTest*.apk" ! -name "AFS_*" -printf "%s %p\n" 2>/dev/null | sort -rn | head -1 | cut -d" " -f2-)
           if [ -z "$APK" ]; then
-            echo "No APK produced, nothing to release"
+            APK=$(find work/out -name "*.apk" ! -name "AFS_*" -printf "%s %p\n" 2>/dev/null | sort -rn | head -1 | cut -d" " -f2-)
+          fi
+          if [ -z "$APK" ]; then
+            echo "No game APK produced (AFS helper excluded), nothing to release"
             exit 1
           fi
+          APK_SIZE=$(stat -c%s "$APK")
+          echo "SELECTED_APK=$APK"
+          echo "SELECTED_APK_SIZE=$APK_SIZE bytes"
           ls -lh "$APK"
+          if [ "$APK_SIZE" -lt 52428800 ]; then
+            echo "ERROR: selected APK is under 50 MB ($APK_SIZE bytes) - refusing to publish a helper/stub APK"
+            exit 1
+          fi
           TAG="build-${{ github.run_number }}"
           FILES=("$APK")
           [ -f work/compile.log ] && FILES+=(work/compile.log)
