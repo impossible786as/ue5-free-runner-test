@@ -48,6 +48,12 @@ MAT = {
     "white": make_material("M_CarWhite", 0.65, 0.65, 0.63, 0.35),
     "glass": make_material("M_Glass", 0.05, 0.08, 0.10, 0.15),
     "seat": make_material("M_Seat", 0.06, 0.06, 0.07, 0.9),
+    "asphalt": make_material("M_Asphalt", 0.030, 0.030, 0.035, 0.95),
+    "grass": make_material("M_Grass", 0.070, 0.200, 0.045, 0.95),
+    "leaf": make_material("M_Leaf", 0.045, 0.165, 0.035, 0.90),
+    "trunk": make_material("M_Trunk", 0.150, 0.085, 0.045, 0.95),
+    "rock": make_material("M_Rock", 0.210, 0.205, 0.195, 0.95),
+    "door": make_material("M_Door", 0.095, 0.045, 0.025, 0.80),
 }
 
 
@@ -60,6 +66,7 @@ def spawn(cls, x, y, z, yaw=0.0):
 cube = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cube")
 cylinder = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cylinder")
 sphere = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Sphere")
+cone = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cone")
 print("cube mesh:", cube)
 
 
@@ -78,6 +85,31 @@ def box(x, y, z, sx, sy, sz, yaw=0.0, mesh=None, mat=None, pitch=0.0, roll=0.0):
 # Ground: 400m x 400m, sandy realistic tone
 box(0, 0, -50, 400, 400, 1, mat="sand")
 
+# --- Village roads: dark asphalt strips crossing at spawn (0, 0) ---
+# 7m wide, raised 4cm above the sand so there is no z-fighting.
+box(0, 0, 2, 380, 7, 0.04, mat="asphalt")   # east-west road
+box(0, 0, 2, 7, 380, 0.04, mat="asphalt")   # north-south road
+# Lighter centre-line dashes, skipped through the central intersection.
+for d in range(-18200, 18201, 1400):
+    if abs(d) < 700:
+        continue
+    box(d, 0, 6, 3.0, 0.25, 0.04, mat="white")
+    box(0, d, 6, 0.25, 3.0, 0.04, mat="white")
+
+# --- Grass patches: flat green slabs just above the sand, kept off the
+# roads (|x| and |y| both > 700) and clear of the building footprints. ---
+grass_patches = [
+    (1800, 1400, 14, 9), (-1600, 1800, 11, 8), (2400, -1600, 12, 10),
+    (-2200, -1500, 15, 9), (5200, 900, 10, 7), (-5400, -900, 12, 8),
+    (900, 5600, 9, 13), (-1100, -5800, 10, 12), (7600, 4200, 16, 11),
+    (-8200, 5200, 14, 10), (8400, -3200, 13, 9), (-7600, -4200, 15, 12),
+    (2600, 9400, 12, 9), (-3800, 10600, 13, 10), (3200, -7200, 11, 14),
+    (-4600, -8200, 14, 11), (11800, 2600, 15, 10), (-12400, -2600, 13, 12),
+    (11200, -8800, 16, 12), (-11800, 9200, 14, 11),
+]
+for x, y, sx, sy in grass_patches:
+    box(x, y, 3, sx, sy, 0.06, mat="grass")
+
 # Buildings with realistic concrete/brick tones + roofs
 buildings = [
     (3000, 2000, 600, 20, 15, 12, "concrete"),
@@ -94,9 +126,88 @@ buildings = [
 for x, y, z, sx, sy, sz, m in buildings:
     box(x, y, z, sx, sy, sz, mat=m)
     box(x, y, z + sz * 50 + 25, sx + 0.6, sy + 0.6, 0.5, mat="black")  # roof slab
+    # Front face (-Y side): dark door panel centred, window panels either
+    # side, each a thin box offset 6cm proud of the wall.
+    front_y = y - sy * 50 - 6
+    box(x, front_y, 115, 1.3, 0.12, 2.3, mat="door")
+    for dx in (-sx * 27, sx * 27):
+        box(x + dx, front_y, 340, 1.5, 0.12, 1.5, mat="glass")
+    if sz >= 13:  # taller houses get a second row of windows
+        for dx in (-sx * 27, 0, sx * 27):
+            box(x + dx, front_y, 740, 1.5, 0.12, 1.5, mat="glass")
 
 for x, y in [(12000, 0), (-12000, 5000), (0, 14000)]:
     box(x, y, 800, 6, 6, 16, mesh=cylinder, mat="concrete2")
+
+# --- Trees: brown cylinder trunk + green sphere canopy, 25 fixed spots
+# scattered around the village, kept off the roads and out of buildings.
+# (x, y, canopy scale) -- varied sizes so they do not all look identical. ---
+trees = [
+    (1500, 1100, 4.2), (-1400, 1500, 3.6), (1900, -1300, 4.6),
+    (-1800, -1200, 3.8), (4300, 1300, 4.0), (-4600, 800, 4.4),
+    (1200, 4300, 3.7), (-900, -4600, 4.3), (6800, 3600, 4.8),
+    (-7000, 4600, 4.1), (7200, -2600, 3.9), (-6600, -3400, 4.5),
+    (1800, 8200, 4.0), (-3000, 9400, 4.6), (2400, -6200, 3.8),
+    (-3800, -7200, 4.2), (10400, 1800, 4.7), (-10800, -1800, 4.0),
+    (9800, -7600, 4.4), (-10200, 8000, 3.9), (5600, -3800, 3.6),
+    (-5600, 6600, 4.3), (8600, 9800, 4.5), (-8800, -9800, 4.1),
+    (1400, -11800, 4.6),
+]
+for x, y, s in trees:
+    trunk_h = s * 115  # trunk height in cm, taller tree = taller trunk
+    box(x, y, trunk_h / 2, 0.45, 0.45, trunk_h / 100.0, mesh=cylinder, mat="trunk")
+    box(x, y, trunk_h + s * 32, s, s, s * 0.82, mesh=sphere, mat="leaf")
+    box(x + s * 28, y - s * 18, trunk_h + s * 58, s * 0.62, s * 0.62, s * 0.52,
+        mesh=sphere, mat="leaf")  # smaller offset blob for a fuller canopy
+
+# --- Mosque minaret near the village at (-1500, 5200): tall white shaft,
+# balcony ring, green cone top and a small dome sphere finial. ---
+mx, my = -1500, 5200
+box(mx, my, 100, 4.2, 4.2, 2.0, mat="concrete2")                    # square base
+box(mx, my, 1200, 1.8, 1.8, 22, mesh=cylinder, mat="concrete2")     # shaft
+box(mx, my, 1850, 3.1, 3.1, 0.45, mesh=cylinder, mat="concrete")    # balcony ring
+box(mx, my, 2050, 1.5, 1.5, 3.6, mesh=cylinder, mat="concrete2")    # upper shaft
+box(mx, my, 2600, 2.7, 2.7, 7.5, mesh=cone, mat="leaf")             # green cone top
+box(mx, my, 3000, 0.75, 0.75, 0.75, mesh=sphere, mat="chrome")      # dome sphere finial
+box(mx, my - 216, 105, 0.9, 0.12, 2.1, mat="door")                  # minaret door
+
+# --- Water tower at (3500, 6500): 4 legs with cross braces, cylinder
+# tank, cone roof and a down-pipe. ---
+wx, wy = 3500, 6500
+for dx, dy in [(-260, -260), (-260, 260), (260, -260), (260, 260)]:
+    box(wx + dx, wy + dy, 450, 0.28, 0.28, 9, mat="black")
+for brace_z in (300, 650):
+    box(wx, wy - 260, brace_z, 5.5, 0.16, 0.16, mat="black")
+    box(wx, wy + 260, brace_z, 5.5, 0.16, 0.16, mat="black")
+    box(wx - 260, wy, brace_z, 0.16, 5.5, 0.16, mat="black")
+    box(wx + 260, wy, brace_z, 0.16, 5.5, 0.16, mat="black")
+box(wx, wy, 1125, 7.2, 7.2, 4.5, mesh=cylinder, mat="chrome")       # tank
+box(wx, wy, 1525, 7.8, 7.8, 3.5, mesh=cone, mat="brick")            # tank roof
+box(wx, wy, 450, 0.35, 0.35, 9, mesh=cylinder, mat="chrome")        # down-pipe
+
+# --- Rocks: gray squashed spheres, half-buried, fixed spots off-road. ---
+rocks = [
+    (1100, -2100, 2.2), (-2500, 900, 1.6), (3300, -900, 1.3),
+    (-1200, 2600, 1.8), (5900, 2400, 2.6), (-6200, -1800, 2.0),
+    (900, -3400, 1.4), (-3400, -2600, 2.4), (8100, 1200, 1.7),
+    (-9100, 3400, 2.8), (4600, -10400, 2.1), (-4800, 12400, 1.9),
+    (12600, -4200, 3.0), (-13200, 6200, 2.5),
+]
+for x, y, s in rocks:
+    box(x, y, s * 18, s, s * 0.85, s * 0.55, mesh=sphere, mat="rock")
+
+# --- Boundary hills: large squashed sand spheres ringing the map edges
+# (ground half-extent is 20000cm), half-buried so they read as dunes. ---
+hills = [
+    (-18500, -12000, 95, 70, 20), (-19000, 0, 80, 95, 24),
+    (-18500, 12000, 95, 70, 19), (18500, -12000, 95, 70, 22),
+    (19000, 0, 80, 95, 20), (18500, 12000, 95, 70, 24),
+    (-12000, -18500, 70, 95, 21), (0, -19000, 95, 80, 25),
+    (12000, -18500, 70, 95, 19), (-12000, 18500, 70, 95, 23),
+    (0, 19000, 95, 80, 20), (12000, 18500, 70, 95, 22),
+]
+for x, y, sx, sy, sz in hills:
+    box(x, y, 0, sx, sy, sz, mesh=sphere, mat="sand")
 
 # --- Vehicles near spawn (static props for now, approved realistic designs) ---
 def wheel(x, y, z, radius, width, yaw=0.0):
@@ -173,6 +284,15 @@ try:
     fog_comp.set_editor_property("fog_height_falloff", 0.2)
 except Exception as e:
     print("fog setup warning:", e)
+
+
+# Gun loot crates near houses (SHIKARI-X4 / TOOFAN-47 / BAAZ-98 props on crates)
+for gx, gy, yaw in [(2600, 1500, 20), (-3600, 2400, -35), (5600, -4200, 70),
+                    (-1600, 7200, 10), (1200, -8200, -60), (-6400, -5200, 45)]:
+    box(gx, gy, 35, 1.1, 0.7, 0.7, yaw=yaw, mat="tan")            # crate
+    box(gx, gy, 78, 0.95, 0.09, 0.13, yaw=yaw, mat="black")      # rifle body
+    box(gx, gy, 90, 0.16, 0.08, 0.10, yaw=yaw, mat="black")      # sight
+    box(gx, gy, 62, 0.12, 0.07, 0.22, yaw=yaw, mat="seat")       # magazine
 
 # Player start, looking toward vehicles
 ps = spawn(unreal.PlayerStart, 0, 0, 300)

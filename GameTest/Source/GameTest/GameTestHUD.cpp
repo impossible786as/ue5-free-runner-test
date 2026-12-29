@@ -1,11 +1,45 @@
 #include "GameTestHUD.h"
 #include "GameTestPlayerController.h"
+#include "GameTestCharacter.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+
+void AGameTestHUD::DrawPanel(float X, float Y, float W, float H, const FLinearColor& Color)
+{
+	DrawRect(Color, X, Y, W, H);
+}
+
+void AGameTestHUD::DrawCenteredText(const FString& Text, float X, float Y,
+	const FLinearColor& Color, bool bLarge)
+{
+	if (!GEngine || !Canvas) return;
+	UFont* Font = bLarge ? GEngine->GetLargeFont() : GEngine->GetMediumFont();
+	float TW = 0.f, TH = 0.f;
+	Canvas->TextSize(Font, Text, TW, TH);
+	DrawText(Text, Color, X - TW * 0.5f, Y - TH * 0.5f, Font);
+}
 
 void AGameTestHUD::DrawCircleButton(const FVector2D& Center, float Radius,
 	const FLinearColor& Color, const FString& Label)
 {
+	// Translucent fill via concentric rings, then outline + label
+	for (float R = Radius; R > Radius * 0.25f; R -= Radius * 0.18f)
+	{
+		const int32 Segments = 36;
+		FVector2D Prev(Center.X + R, Center.Y);
+		for (int32 i = 1; i <= Segments; ++i)
+		{
+			const float Angle = (float)i / Segments * 2.f * PI;
+			const FVector2D Next(Center.X + FMath::Cos(Angle) * R,
+				Center.Y + FMath::Sin(Angle) * R);
+			FLinearColor Fill = Color;
+			Fill.A = 0.10f;
+			DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Fill, Radius * 0.20f);
+			Prev = Next;
+		}
+	}
 	const int32 Segments = 40;
 	FVector2D Prev(Center.X + Radius, Center.Y);
 	for (int32 i = 1; i <= Segments; ++i)
@@ -16,12 +50,165 @@ void AGameTestHUD::DrawCircleButton(const FVector2D& Center, float Radius,
 		DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, 3.f);
 		Prev = Next;
 	}
-	if (GEngine && Canvas)
+	if (!Label.IsEmpty())
 	{
-		UFont* Font = GEngine->GetMediumFont();
-		float TW = 0.f, TH = 0.f;
-		Canvas->TextSize(Font, Label, TW, TH);
-		DrawText(Label, FLinearColor::White, Center.X - TW * 0.5f, Center.Y - TH * 0.5f, Font);
+		DrawCenteredText(Label, Center.X, Center.Y, FLinearColor::White, false);
+	}
+}
+
+void AGameTestHUD::DrawLobby(float W, float H)
+{
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
+	// Premium dark vignette bands top/bottom over the 3D lobby scene
+	DrawPanel(0, 0, W, H * 0.16f, FLinearColor(0.02f, 0.03f, 0.06f, 0.55f));
+	DrawPanel(0, H * 0.84f, W, H * 0.16f, FLinearColor(0.02f, 0.03f, 0.06f, 0.65f));
+
+	DrawCenteredText(TEXT("REGISTAN ROYALE"), W * 0.5f, H * 0.07f,
+		FLinearColor(1.f, 0.82f, 0.35f), true);
+	DrawCenteredText(TEXT("v1.0"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
+
+	// Settings gear top-right
+	DrawCircleButton(FVector2D(W * 0.94f, H * 0.10f), H * 0.055f,
+		FLinearColor(1, 1, 1, 0.9f), TEXT("SET"));
+
+	// Golden PLAY button
+	DrawPanel(W * 0.40f, H * 0.72f, W * 0.20f, H * 0.13f, FLinearColor(0.85f, 0.62f, 0.10f, 0.95f));
+	DrawPanel(W * 0.40f, H * 0.72f, W * 0.20f, H * 0.02f, FLinearColor(1.f, 0.85f, 0.35f, 0.95f));
+	DrawCenteredText(TEXT("PLAY"), W * 0.50f, H * 0.785f, FLinearColor(0.1f, 0.07f, 0.02f), true);
+
+	// Bottom sections (no open guns in lobby per approved design)
+	const TCHAR* Sections[4] = { TEXT("GARAGE"), TEXT("WEAPONS"), TEXT("INVENTORY"), TEXT("SEASON") };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float X = W * (0.06f + i * 0.16f);
+		const bool bSel = PC && PC->LobbySection == Sections[i];
+		DrawPanel(X, H * 0.88f, W * 0.14f, H * 0.09f,
+			bSel ? FLinearColor(0.85f, 0.62f, 0.10f, 0.85f) : FLinearColor(0.08f, 0.10f, 0.14f, 0.85f));
+		DrawCenteredText(Sections[i], X + W * 0.07f, H * 0.925f, FLinearColor::White, false);
+	}
+	if (PC && !PC->LobbySection.IsEmpty())
+	{
+		DrawCenteredText(PC->LobbySection + TEXT(" - COMING IN NEXT UPDATE"),
+			W * 0.5f, H * 0.66f, FLinearColor(1, 1, 1, 0.9f), false);
+	}
+}
+
+void AGameTestHUD::DrawSettings(float W, float H)
+{
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
+	if (!PC) return;
+	DrawPanel(0, 0, W, H, FLinearColor(0.02f, 0.03f, 0.06f, 0.45f));
+	DrawCenteredText(TEXT("CONTROLS - DRAG BUTTONS TO YOUR PLACE"), W * 0.5f, H * 0.08f,
+		FLinearColor(1.f, 0.82f, 0.35f), true);
+
+	// Joystick preview
+	DrawCircleButton(FVector2D(PC->JoystickPos.X * W, PC->JoystickPos.Y * H),
+		PC->JoystickRadius * H, FLinearColor(1, 1, 1, 0.8f), TEXT("MOVE"));
+	for (const FControlButton& B : PC->Buttons)
+	{
+		DrawCircleButton(FVector2D(B.Pos.X * W, B.Pos.Y * H), B.Radius * H, B.Color, B.Label);
+	}
+
+	DrawPanel(W * 0.04f, H * 0.04f, W * 0.10f, H * 0.09f, FLinearColor(0.08f, 0.10f, 0.14f, 0.9f));
+	DrawCenteredText(TEXT("BACK"), W * 0.09f, H * 0.085f, FLinearColor::White, false);
+	DrawPanel(W * 0.56f, H * 0.88f, W * 0.12f, H * 0.09f, FLinearColor(0.35f, 0.12f, 0.12f, 0.9f));
+	DrawCenteredText(TEXT("RESET"), W * 0.62f, H * 0.925f, FLinearColor::White, false);
+	DrawPanel(W * 0.72f, H * 0.88f, W * 0.12f, H * 0.09f, FLinearColor(0.85f, 0.62f, 0.10f, 0.95f));
+	DrawCenteredText(TEXT("SAVE"), W * 0.78f, H * 0.925f, FLinearColor(0.1f, 0.07f, 0.02f), false);
+}
+
+void AGameTestHUD::DrawGameplay(float W, float H)
+{
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
+	AGameTestCharacter* Char = PC ? Cast<AGameTestCharacter>(PC->GetPawn()) : nullptr;
+	if (!PC || !Char) return;
+
+	// Crosshair
+	const float CX = W * 0.5f, CY = H * 0.5f;
+	const FLinearColor White(1, 1, 1, 0.9f);
+	if (Char->bADS)
+	{
+		// Scope overlay: dark corners + circle
+		DrawPanel(0, 0, W, H * 0.18f, FLinearColor(0, 0, 0, 0.85f));
+		DrawPanel(0, H * 0.82f, W, H * 0.18f, FLinearColor(0, 0, 0, 0.85f));
+		DrawCircleButton(FVector2D(CX, CY), H * 0.34f, FLinearColor(0, 0, 0, 0.9f), TEXT(""));
+		DrawLine(CX - H * 0.34f, CY, CX + H * 0.34f, CY, FLinearColor(0, 0, 0, 0.8f), 1.5f);
+		DrawLine(CX, CY - H * 0.34f, CX, CY + H * 0.34f, FLinearColor(0, 0, 0, 0.8f), 1.5f);
+	}
+	DrawLine(CX - 22, CY, CX - 8, CY, White, 2.5f);
+	DrawLine(CX + 8, CY, CX + 22, CY, White, 2.5f);
+	DrawLine(CX, CY - 22, CX, CY - 8, White, 2.5f);
+	DrawLine(CX, CY + 8, CX, CY + 22, White, 2.5f);
+
+	// Minimap top-left with bot dots
+	const float MapSize = H * 0.24f;
+	DrawPanel(W * 0.02f, H * 0.03f, MapSize, MapSize, FLinearColor(0.05f, 0.10f, 0.06f, 0.75f));
+	DrawCenteredText(TEXT("MAP"), W * 0.02f + MapSize * 0.5f, H * 0.03f + 14.f, White, false);
+	TArray<AActor*> AllChars;
+	UGameplayStatics::GetAllActorsOfClass(this, AGameTestCharacter::StaticClass(), AllChars);
+	for (AActor* A : AllChars)
+	{
+		AGameTestCharacter* C = Cast<AGameTestCharacter>(A);
+		if (!C || C->bDead) continue;
+		const FVector Rel = C->GetActorLocation() - Char->GetActorLocation();
+		const float MX = W * 0.02f + MapSize * 0.5f + FMath::Clamp(Rel.Y / 12000.f, -0.5f, 0.5f) * MapSize;
+		const float MY = H * 0.03f + MapSize * 0.5f - FMath::Clamp(Rel.X / 12000.f, -0.5f, 0.5f) * MapSize;
+		const FLinearColor Dot = (C == Char) ? FLinearColor(0.3f, 1.f, 0.3f) : FLinearColor(1.f, 0.3f, 0.3f);
+		DrawPanel(MX - 3, MY - 3, 6, 6, Dot);
+	}
+
+	// Health + ammo bottom-center
+	const float BarW = W * 0.26f;
+	DrawPanel(W * 0.37f, H * 0.93f, BarW, H * 0.025f, FLinearColor(0, 0, 0, 0.6f));
+	const float HPFrac = FMath::Clamp(Char->Health / Char->MaxHealth, 0.f, 1.f);
+	DrawPanel(W * 0.37f, H * 0.93f, BarW * HPFrac, H * 0.025f,
+		HPFrac > 0.35f ? FLinearColor(0.25f, 0.9f, 0.35f, 0.95f) : FLinearColor(0.95f, 0.25f, 0.2f, 0.95f));
+	const TCHAR* GunNames[3] = { TEXT("SHIKARI-X4"), TEXT("TOOFAN-47"), TEXT("BAAZ-98") };
+	DrawCenteredText(FString::Printf(TEXT("%s   %d / 30%s"), GunNames[Char->WeaponIndex],
+		Char->Ammo, Char->ReloadTimer > 0.f ? TEXT("  RELOADING") : TEXT("")),
+		W * 0.5f, H * 0.895f, White, false);
+
+	// Settings gear tiny top-right
+	DrawCircleButton(FVector2D(W * 0.975f, H * 0.05f), H * 0.035f,
+		FLinearColor(1, 1, 1, 0.7f), TEXT(""));
+
+	// Custom buttons + joystick at saved layout positions
+	for (const FControlButton& B : PC->Buttons)
+	{
+		FLinearColor C = B.Color;
+		if (B.Id == TEXT("SCOPE") && Char->bADS) C = FLinearColor(1.f, 0.85f, 0.3f, 1.f);
+		if (B.Id == TEXT("CROUCH") && Char->Stance == 1) C = FLinearColor(1.f, 0.85f, 0.3f, 1.f);
+		if (B.Id == TEXT("PRONE") && Char->Stance == 2) C = FLinearColor(1.f, 0.85f, 0.3f, 1.f);
+		DrawCircleButton(FVector2D(B.Pos.X * W, B.Pos.Y * H), B.Radius * H, C, B.Label);
+	}
+	const FVector2D JC(PC->JoystickPos.X * W, PC->JoystickPos.Y * H);
+	DrawCircleButton(JC, PC->JoystickRadius * H, FLinearColor(1, 1, 1, 0.45f), TEXT(""));
+	const FVector2D Knob = PC->bJoystickActive
+		? FVector2D(PC->JoystickKnob.X * W, PC->JoystickKnob.Y * H) : JC;
+	DrawCircleButton(Knob, PC->JoystickRadius * H * 0.45f, FLinearColor(1, 1, 1, 0.85f), TEXT("MOVE"));
+
+	if (Char->bDead)
+	{
+		DrawPanel(0, 0, W, H, FLinearColor(0.4f, 0.02f, 0.02f, 0.45f));
+		DrawCenteredText(TEXT("YOU DIED - RESPAWNING"), W * 0.5f, H * 0.45f,
+			FLinearColor::White, true);
+	}
+
+	// Backpack / inventory panel
+	if (PC->bInventoryOpen)
+	{
+		DrawPanel(W * 0.34f, H * 0.16f, W * 0.32f, H * 0.62f, FLinearColor(0.04f, 0.05f, 0.08f, 0.92f));
+		DrawCenteredText(TEXT("BACKPACK"), W * 0.5f, H * 0.22f, FLinearColor(1.f, 0.82f, 0.35f), true);
+		DrawCenteredText(TEXT("X"), W * 0.63f, H * 0.24f, White, true);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float Y = H * (0.34f + i * 0.13f);
+			DrawPanel(W * 0.36f, Y, W * 0.28f, H * 0.11f,
+				i == Char->WeaponIndex ? FLinearColor(0.85f, 0.62f, 0.10f, 0.9f)
+					: FLinearColor(0.12f, 0.14f, 0.18f, 0.9f));
+			DrawCenteredText(GunNames[i], W * 0.5f, Y + H * 0.055f, White, false);
+		}
+		DrawCenteredText(TEXT("TAP GUN TO EQUIP"), W * 0.5f, H * 0.74f, White, false);
 	}
 }
 
@@ -29,35 +216,11 @@ void AGameTestHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	if (!Canvas) return;
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
+	if (!PC) return;
 	const float W = Canvas->SizeX;
 	const float H = Canvas->SizeY;
-
-	// Crosshair
-	const float CX = W * 0.5f, CY = H * 0.5f;
-	const FLinearColor White(1.f, 1.f, 1.f, 0.9f);
-	DrawLine(CX - 22, CY, CX - 8, CY, White, 2.5f);
-	DrawLine(CX + 8, CY, CX + 22, CY, White, 2.5f);
-	DrawLine(CX, CY - 22, CX, CY - 8, White, 2.5f);
-	DrawLine(CX, CY + 8, CX, CY + 22, White, 2.5f);
-
-	// Buttons (must match PlayerController touch zones)
-	DrawCircleButton(FVector2D(W * 0.88f, H * 0.74f), H * 0.11f,
-		FLinearColor(1.f, 0.35f, 0.2f, 0.9f), TEXT("FIRE"));
-	DrawCircleButton(FVector2D(W * 0.76f, H * 0.86f), H * 0.09f,
-		FLinearColor(0.3f, 0.8f, 1.f, 0.9f), TEXT("JUMP"));
-
-	// Joystick
-	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
-	if (PC && PC->bJoystickActive)
-	{
-		DrawCircleButton(PC->JoystickOrigin, H * 0.16f,
-			FLinearColor(1.f, 1.f, 1.f, 0.45f), TEXT(""));
-		DrawCircleButton(PC->JoystickKnob, H * 0.07f,
-			FLinearColor(1.f, 1.f, 1.f, 0.85f), TEXT(""));
-	}
-	else
-	{
-		DrawCircleButton(FVector2D(W * 0.14f, H * 0.78f), H * 0.16f,
-			FLinearColor(1.f, 1.f, 1.f, 0.35f), TEXT("MOVE"));
-	}
+	if (PC->ScreenState == 0) DrawLobby(W, H);
+	else if (PC->ScreenState == 1) DrawSettings(W, H);
+	else DrawGameplay(W, H);
 }

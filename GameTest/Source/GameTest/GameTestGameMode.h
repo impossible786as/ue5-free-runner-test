@@ -11,4 +11,5 @@ class GAMETEST_API AGameTestGameMode : public AGameModeBase
 
 public:
 	AGameTestGameMode();
+	virtual void BeginPlay() override;
 };

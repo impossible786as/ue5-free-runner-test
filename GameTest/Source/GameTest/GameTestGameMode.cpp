@@ -2,10 +2,50 @@
 #include "GameTestCharacter.h"
 #include "GameTestPlayerController.h"
 #include "GameTestHUD.h"
+#include "Engine/World.h"
 
 AGameTestGameMode::AGameTestGameMode()
 {
 	DefaultPawnClass = AGameTestCharacter::StaticClass();
 	PlayerControllerClass = AGameTestPlayerController::StaticClass();
 	HUDClass = AGameTestHUD::StaticClass();
+}
+
+void AGameTestGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	UWorld* World = GetWorld();
+	if (!World) return;
+
+	// Female shalwar-kameez character standing in the lobby beside the player
+	if (AGameTestCharacter* Female = World->SpawnActor<AGameTestCharacter>(
+		FVector(60, -260, 95), FRotator(0, 180, 0)))
+	{
+		Female->bIsBot = false;
+		Female->BuildFemaleLook();
+		Female->SetActorTickEnabled(false);
+	}
+
+	// Trained bots roaming the village, different shirt colors
+	const FLinearColor Shirts[7] = {
+		FLinearColor(0.55f, 0.12f, 0.12f), FLinearColor(0.12f, 0.25f, 0.55f),
+		FLinearColor(0.15f, 0.45f, 0.20f), FLinearColor(0.60f, 0.45f, 0.10f),
+		FLinearColor(0.35f, 0.15f, 0.45f), FLinearColor(0.10f, 0.45f, 0.50f),
+		FLinearColor(0.45f, 0.25f, 0.10f)
+	};
+	const FVector Spawns[7] = {
+		FVector(3500, 2500, 95), FVector(-4500, 3500, 95), FVector(6500, -4500, 95),
+		FVector(-2500, -6500, 95), FVector(1500, -8500, 95), FVector(-1500, 7500, 95),
+		FVector(8500, 6500, 95)
+	};
+	for (int32 i = 0; i < 7; ++i)
+	{
+		if (AGameTestCharacter* Bot = World->SpawnActor<AGameTestCharacter>(
+			Spawns[i], FRotator(0, i * 50.f, 0)))
+		{
+			Bot->bIsBot = true;
+			Bot->SetShirtColor(Shirts[i]);
+			Bot->SetWeapon(i % 3);
+		}
+	}
 }
