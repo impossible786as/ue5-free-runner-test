@@ -209,54 +209,7 @@ hills = [
 for x, y, sx, sy, sz in hills:
     box(x, y, 0, sx, sy, sz, mesh=sphere, mat="sand")
 
-# --- Vehicles near spawn (static props for now, approved realistic designs) ---
-def wheel(x, y, z, radius, width, yaw=0.0):
-    # cylinder axis is Z; roll 90 to make axle along Y
-    box(x, y, z, radius * 2 / 100.0, radius * 2 / 100.0, width / 100.0,
-        yaw=yaw, mesh=cylinder, mat="tire", roll=90.0)
-
-
-# Registan Buggy at (700, -500), facing +X
-bx, by = 700, -500
-box(bx, by, 65, 3.4, 1.7, 0.55, mat="tan")                    # body tub
-box(bx + 130, by, 80, 1.1, 1.5, 0.35, mat="tan")              # hood
-box(bx - 40, by - 45, 95, 0.7, 0.55, 0.7, mat="seat")         # seats
-box(bx - 40, by + 45, 95, 0.7, 0.55, 0.7, mat="seat")
-for dx, dy in [(120, -85), (120, 85), (-120, -85), (-120, 85)]:
-    wheel(bx + dx, by + dy, 48, 48, 34)
-# roll cage bars
-for dy in (-75, 75):
-    box(bx - 90, by + dy, 130, 0.08, 0.08, 1.5, mat="black")
-    box(bx + 60, by + dy, 130, 0.08, 0.08, 1.5, mat="black")
-    box(bx - 15, by + dy, 205, 1.7, 0.08, 0.08, mat="black")
-box(bx - 90, by, 205, 0.08, 1.58, 0.08, mat="black")
-box(bx + 60, by, 205, 0.08, 1.58, 0.08, mat="black")
-box(bx + 185, by - 50, 70, 0.15, 0.3, 0.3, mat="chrome")      # headlights
-box(bx + 185, by + 50, 70, 0.15, 0.3, 0.3, mat="chrome")
-
-# SATTAR-70 bike at (500, 350), facing +X
-kx, ky = 500, 350
-wheel(kx + 75, ky, 33, 33, 9)
-wheel(kx - 75, ky, 33, 33, 9)
-box(kx + 10, ky, 78, 0.75, 0.30, 0.32, mesh=sphere, mat="red")   # tank
-box(kx - 45, ky, 82, 0.85, 0.28, 0.12, mat="seat")               # long seat
-box(kx - 5, ky, 45, 0.55, 0.30, 0.40, mat="chrome")              # engine
-box(kx + 68, ky, 70, 0.07, 0.07, 0.85, mat="chrome", pitch=18.0) # front fork
-box(kx + 55, ky, 112, 0.07, 0.62, 0.07, mat="black")             # handlebar
-box(kx + 78, ky, 95, 0.16, 0.22, 0.22, mesh=sphere, mat="chrome")  # headlamp
-box(kx - 30, ky - 18, 32, 0.9, 0.09, 0.09, mat="chrome")         # exhaust
-
-# RAJA-800 hatchback at (-650, -550), facing +X
-cx, cy = -650, -550
-box(cx, cy, 62, 3.3, 1.45, 0.62, mat="white")                 # body
-box(cx - 15, cy, 122, 1.7, 1.32, 0.58, mat="glass")           # cabin glass
-box(cx - 15, cy, 155, 1.8, 1.38, 0.08, mat="white")           # roof
-box(cx + 168, cy, 45, 0.18, 1.5, 0.32, mat="black")           # front bumper
-box(cx - 168, cy, 45, 0.18, 1.5, 0.32, mat="black")           # rear bumper
-box(cx + 166, cy - 48, 78, 0.08, 0.34, 0.20, mat="chrome")    # headlights
-box(cx + 166, cy + 48, 78, 0.08, 0.34, 0.20, mat="chrome")
-for dx, dy in [(110, -72), (110, 72), (-110, -72), (-110, 72)]:
-    wheel(cx + dx, cy + dy, 31, 31, 18)
+# Vehicles are drivable C++ actors spawned by GameMode (buggy/bike/hatchback).
 
 # Lighting / sky: SkyAtmosphere for blue sky (black sky fix), tuned sun+skylight
 # intensities so ground is not washed-out white. Mobile-safe defaults.

@@ -19,4 +19,6 @@ private:
 	void DrawLobby(float W, float H);
 	void DrawSettings(float W, float H);
 	void DrawGameplay(float W, float H);
+	void DrawDriving(float W, float H);
+	void DrawSteeringWheel(const FVector2D& Center, float Radius, const FLinearColor& Color);
 };

@@ -1,6 +1,7 @@
 #include "GameTestHUD.h"
 #include "GameTestPlayerController.h"
 #include "GameTestCharacter.h"
+#include "GameTestVehicle.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -65,7 +66,7 @@ void AGameTestHUD::DrawLobby(float W, float H)
 
 	DrawCenteredText(TEXT("REGISTAN ROYALE"), W * 0.5f, H * 0.07f,
 		FLinearColor(1.f, 0.82f, 0.35f), true);
-	DrawCenteredText(TEXT("v1.0"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
+	DrawCenteredText(TEXT("v1.1"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
 
 	// Settings gear top-right
 	DrawCircleButton(FVector2D(W * 0.94f, H * 0.10f), H * 0.055f,
@@ -194,6 +195,18 @@ void AGameTestHUD::DrawGameplay(float W, float H)
 			FLinearColor::White, true);
 	}
 
+	// Steering-wheel DRIVE prompt near vehicle
+	if (PC->NearVehicle)
+	{
+		const FVector2D DC(W * 0.80f, H * 0.55f);
+		DrawCircleButton(DC, H * 0.085f, FLinearColor(0.85f, 0.62f, 0.10f, 0.95f), TEXT(""));
+		DrawSteeringWheel(DC, H * 0.055f, FLinearColor::White);
+		DrawCenteredText(TEXT("DRIVE"), DC.X, DC.Y + H * 0.115f,
+			FLinearColor(1.f, 0.82f, 0.35f), false);
+		DrawCenteredText(PC->NearVehicle->VehicleName, DC.X, DC.Y - H * 0.115f,
+			FLinearColor::White, false);
+	}
+
 	// Backpack / inventory panel
 	if (PC->bInventoryOpen)
 	{
@@ -212,6 +225,53 @@ void AGameTestHUD::DrawGameplay(float W, float H)
 	}
 }
 
+void AGameTestHUD::DrawSteeringWheel(const FVector2D& Center, float Radius,
+	const FLinearColor& Color)
+{
+	DrawCircleButton(Center, Radius, Color, TEXT(""));
+	DrawCircleButton(Center, Radius * 0.30f, Color, TEXT(""));
+	// Spokes: left, right, down
+	DrawLine(Center.X - Radius, Center.Y, Center.X - Radius * 0.3f, Center.Y, Color, 5.f);
+	DrawLine(Center.X + Radius * 0.3f, Center.Y, Center.X + Radius, Center.Y, Color, 5.f);
+	DrawLine(Center.X, Center.Y + Radius * 0.3f, Center.X, Center.Y + Radius, Color, 5.f);
+}
+
+void AGameTestHUD::DrawDriving(float W, float H)
+{
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
+	if (!PC || !PC->DrivingVehicle) return;
+	AGameTestVehicle* Veh = PC->DrivingVehicle;
+
+	// Vehicle name + speed top-center
+	DrawPanel(W * 0.38f, H * 0.03f, W * 0.24f, H * 0.11f, FLinearColor(0.02f, 0.03f, 0.06f, 0.65f));
+	DrawCenteredText(Veh->VehicleName, W * 0.5f, H * 0.065f, FLinearColor(1.f, 0.82f, 0.35f), false);
+	DrawCenteredText(FString::Printf(TEXT("%d KM/H"), FMath::RoundToInt(Veh->GetSpeedKmh())),
+		W * 0.5f, H * 0.11f, FLinearColor::White, true);
+
+	// Minimap stays
+	const float MapSize = H * 0.24f;
+	DrawPanel(W * 0.02f, H * 0.03f, MapSize, MapSize, FLinearColor(0.05f, 0.10f, 0.06f, 0.75f));
+	DrawCenteredText(TEXT("MAP"), W * 0.02f + MapSize * 0.5f, H * 0.03f + 14.f, FLinearColor::White, false);
+
+	// Vehicle buttons only (player controls fully replaced)
+	for (const FControlButton& B : PC->VehicleButtons)
+	{
+		FLinearColor C = B.Color;
+		if (PC->HeldVehicleButtons.Contains(B.Id)) C = FLinearColor(1.f, 0.85f, 0.3f, 1.f);
+		if (B.Id == TEXT("HORN") && PC->HornFlashTimer > 0.f)
+		{
+			C = FLinearColor(1.f, 0.85f, 0.3f, 1.f);
+			DrawCenteredText(TEXT("HORN!"), W * 0.5f, H * 0.30f,
+				FLinearColor(1.f, 0.85f, 0.3f), true);
+		}
+		DrawCircleButton(FVector2D(B.Pos.X * W, B.Pos.Y * H), B.Radius * H, C, B.Label);
+	}
+	// Steering wheel visual between steer buttons, tilts with input
+	const float Tilt = Veh->SteerInput * 0.5f;
+	DrawSteeringWheel(FVector2D(W * 0.15f + Tilt * H * 0.02f, H * 0.80f),
+		H * 0.055f, FLinearColor(1, 1, 1, 0.55f));
+}
+
 void AGameTestHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -222,5 +282,6 @@ void AGameTestHUD::DrawHUD()
 	const float H = Canvas->SizeY;
 	if (PC->ScreenState == 0) DrawLobby(W, H);
 	else if (PC->ScreenState == 1) DrawSettings(W, H);
+	else if (PC->ScreenState == 3) DrawDriving(W, H);
 	else DrawGameplay(W, H);
 }

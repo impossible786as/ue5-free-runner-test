@@ -2,6 +2,7 @@
 #include "GameTestCharacter.h"
 #include "GameTestPlayerController.h"
 #include "GameTestHUD.h"
+#include "GameTestVehicle.h"
 #include "Engine/World.h"
 
 AGameTestGameMode::AGameTestGameMode()
@@ -24,6 +25,21 @@ void AGameTestGameMode::BeginPlay()
 		Female->bIsBot = false;
 		Female->BuildFemaleLook();
 		Female->SetActorTickEnabled(false);
+	}
+
+	// Drivable vehicles near spawn (approved designs)
+	struct FVehSpawn { int32 Type; FVector Loc; };
+	const FVehSpawn VehSpawns[3] = {
+		{ 0, FVector(700, -500, 58) },
+		{ 1, FVector(500, 350, 36) },
+		{ 2, FVector(-650, -550, 58) }
+	};
+	for (const FVehSpawn& VS : VehSpawns)
+	{
+		if (AGameTestVehicle* Veh = World->SpawnActor<AGameTestVehicle>(VS.Loc, FRotator::ZeroRotator))
+		{
+			Veh->SetupVehicle(VS.Type);
+		}
 	}
 
 	// Trained bots roaming the village, different shirt colors

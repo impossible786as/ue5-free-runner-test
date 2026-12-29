@@ -1,5 +1,9 @@
 #include "GameTestPlayerController.h"
 #include "GameTestCharacter.h"
+#include "GameTestVehicle.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Camera/PlayerCameraManager.h"
@@ -10,6 +14,13 @@ AGameTestPlayerController::AGameTestPlayerController()
 {
 	bShowMouseCursor = false;
 	ResetLayout();
+	VehicleButtons.Add({ TEXT("LEFT"), TEXT("<"), FVector2D(0.08f, 0.80f), 0.085f, FLinearColor(1,1,1,0.95f) });
+	VehicleButtons.Add({ TEXT("RIGHT"), TEXT(">"), FVector2D(0.22f, 0.80f), 0.085f, FLinearColor(1,1,1,0.95f) });
+	VehicleButtons.Add({ TEXT("HORN"), TEXT("HORN"), FVector2D(0.15f, 0.60f), 0.065f, FLinearColor(1.f,0.85f,0.3f,0.95f) });
+	VehicleButtons.Add({ TEXT("BRAKE"), TEXT("BRAKE"), FVector2D(0.74f, 0.84f), 0.085f, FLinearColor(1.f,0.35f,0.2f,0.95f) });
+	VehicleButtons.Add({ TEXT("REV"), TEXT("REV"), FVector2D(0.86f, 0.84f), 0.075f, FLinearColor(0.4f,0.9f,1.f,0.95f) });
+	VehicleButtons.Add({ TEXT("GAS"), TEXT("GAS"), FVector2D(0.94f, 0.62f), 0.095f, FLinearColor(0.3f,1.f,0.4f,0.95f) });
+	VehicleButtons.Add({ TEXT("EXIT"), TEXT("EXIT"), FVector2D(0.94f, 0.16f), 0.065f, FLinearColor(1,1,1,0.95f) });
 }
 
 void AGameTestPlayerController::ResetLayout()
@@ -80,6 +91,62 @@ void AGameTestPlayerController::StartGame()
 	ScreenState = 2;
 	bInventoryOpen = false;
 	SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+}
+
+void AGameTestPlayerController::UpdateNearVehicle()
+{
+	NearVehicle = nullptr;
+	AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn());
+	if (!Char || ScreenState != 2) return;
+	TArray<AActor*> Vehs;
+	UGameplayStatics::GetAllActorsOfClass(this, AGameTestVehicle::StaticClass(), Vehs);
+	float Best = 450.f;
+	for (AActor* A : Vehs)
+	{
+		const float D = FVector::Dist2D(Char->GetActorLocation(), A->GetActorLocation());
+		if (D < Best) { Best = D; NearVehicle = Cast<AGameTestVehicle>(A); }
+	}
+}
+
+void AGameTestPlayerController::EnterVehicle(AGameTestVehicle* Veh)
+{
+	AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn());
+	if (!Veh || !Char || Char->bDead) return;
+	DrivingVehicle = Veh;
+	Veh->bOccupied = true;
+	Veh->ThrottleInput = 0.f; Veh->SteerInput = 0.f; Veh->bBrakeInput = false;
+	Char->SetActorHiddenInGame(true);
+	Char->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Char->GetCharacterMovement()->SetMovementMode(MOVE_None);
+	Char->SetADS(false);
+	bInventoryOpen = false;
+	MoveFinger = -1; FireFinger = -1; LookFinger = -1;
+	bJoystickActive = false;
+	SetControlRotation(FRotator(-14.f, Veh->GetActorRotation().Yaw, 0.f));
+	SetViewTargetWithBlend(Veh, 0.35f);
+	ScreenState = 3;
+}
+
+void AGameTestPlayerController::ExitVehicle()
+{
+	AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn());
+	if (!DrivingVehicle || !Char) { ScreenState = 2; return; }
+	AGameTestVehicle* Veh = DrivingVehicle;
+	Veh->bOccupied = false;
+	Veh->ThrottleInput = 0.f; Veh->SteerInput = 0.f; Veh->bBrakeInput = false;
+	DrivingVehicle = nullptr;
+	HeldVehicleButtons.Reset();
+	VehicleFingerButtons.Reset();
+	const FVector Side = Veh->GetActorLocation()
+		+ Veh->GetActorRightVector() * -260.f + FVector(0, 0, 60.f);
+	Char->SetActorLocation(Side, false, nullptr, ETeleportType::TeleportPhysics);
+	Char->SetActorRotation(FRotator(0.f, Veh->GetActorRotation().Yaw, 0.f));
+	Char->SetActorHiddenInGame(false);
+	Char->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Char->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	SetControlRotation(FRotator(-10.f, Veh->GetActorRotation().Yaw, 0.f));
+	SetViewTargetWithBlend(Char, 0.35f);
+	ScreenState = 2;
 }
 
 void AGameTestPlayerController::OnButtonPressed(const FString& Id)
@@ -189,6 +256,49 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 		return;
 	}
 
+	if (ScreenState == 3) // Driving: vehicle controls replace player controls
+	{
+		if (bPressed)
+		{
+			for (const FControlButton& B : VehicleButtons)
+			{
+				const FVector2D C(B.Pos.X * W, B.Pos.Y * H);
+				if (FVector2D::Distance(Pos, C) < B.Radius * H)
+				{
+					if (B.Id == TEXT("EXIT")) { ExitVehicle(); return; }
+					VehicleFingerButtons.Add(Finger, B.Id);
+					HeldVehicleButtons.Add(B.Id);
+					if (B.Id == TEXT("HORN"))
+					{
+						HornFlashTimer = 0.6f;
+						UE_LOG(LogTemp, Log, TEXT("HORN"));
+					}
+					return;
+				}
+			}
+			if (LookFinger == -1) { LookFinger = Finger; PrevTouchPos[Finger] = Pos; }
+			return;
+		}
+		if (bReleased)
+		{
+			if (FString* Id = VehicleFingerButtons.Find(Finger))
+			{
+				HeldVehicleButtons.Remove(*Id);
+				VehicleFingerButtons.Remove(Finger);
+			}
+			if (Finger == LookFinger) LookFinger = -1;
+			return;
+		}
+		if (Finger == LookFinger)
+		{
+			const FVector2D Delta = Pos - PrevTouchPos[Finger];
+			PrevTouchPos[Finger] = Pos;
+			AddYawInput(Delta.X * 0.32f);
+			AddPitchInput(-Delta.Y * 0.32f);
+		}
+		return;
+	}
+
 	// Gameplay
 	if (bPressed)
 	{
@@ -216,6 +326,12 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 				bInventoryOpen = false;
 				return;
 			}
+			return;
+		}
+		// Steering-wheel DRIVE button when near a vehicle
+		if (NearVehicle && FVector2D::Distance(Pos, FVector2D(W * 0.80f, H * 0.55f)) < H * 0.085f)
+		{
+			EnterVehicle(NearVehicle);
 			return;
 		}
 		// Buttons first: they always win over look/joystick drags.
@@ -336,7 +452,27 @@ void AGameTestPlayerController::PlayerTick(float DeltaTime)
 		}
 	}
 
+	HornFlashTimer = FMath::Max(0.f, HornFlashTimer - DeltaTime);
+	if (ScreenState == 3 && DrivingVehicle)
+	{
+		DrivingVehicle->ThrottleInput =
+			(HeldVehicleButtons.Contains(TEXT("GAS")) ? 1.f : 0.f)
+			- (HeldVehicleButtons.Contains(TEXT("REV")) ? 1.f : 0.f);
+		DrivingVehicle->SteerInput =
+			(HeldVehicleButtons.Contains(TEXT("RIGHT")) ? 1.f : 0.f)
+			- (HeldVehicleButtons.Contains(TEXT("LEFT")) ? 1.f : 0.f);
+		DrivingVehicle->bBrakeInput = HeldVehicleButtons.Contains(TEXT("BRAKE"));
+		// Keep hidden character with vehicle (bots/damage stay consistent)
+		if (AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn()))
+		{
+			Char->SetActorLocation(DrivingVehicle->GetActorLocation() + FVector(0, 0, 40.f),
+				false, nullptr, ETeleportType::TeleportPhysics);
+			if (Char->bDead) { ExitVehicle(); }
+		}
+		return;
+	}
 	if (ScreenState != 2) return;
+	UpdateNearVehicle();
 
 	AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn());
 	if (!Char) return;
