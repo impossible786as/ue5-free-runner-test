@@ -170,6 +170,8 @@ jobs:
               df -h /
               echo "=== add Android to InstalledPlatforms ==="
               python3 /work/tools/add_android_platform.py
+              echo "=== patch engine (ES3.1 mobile base pass null UAV) ==="
+              UE=$UE python3 /work/tools/patch_engine.py || exit 1
               echo "=== InstalledPlatforms after ==="
               grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
               echo "=== installed markers ==="
