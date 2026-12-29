@@ -36,16 +36,16 @@ def make_material(name, r, g, b, roughness=0.85):
 
 
 MAT = {
-    "sand": make_material("M_Sand", 0.55, 0.46, 0.32),
-    "concrete": make_material("M_Concrete", 0.52, 0.50, 0.47),
-    "concrete2": make_material("M_Concrete2", 0.62, 0.55, 0.45),
-    "brick": make_material("M_Brick", 0.48, 0.26, 0.18),
+    "sand": make_material("M_Sand", 0.34, 0.26, 0.16),
+    "concrete": make_material("M_Concrete", 0.30, 0.29, 0.27),
+    "concrete2": make_material("M_Concrete2", 0.38, 0.33, 0.25),
+    "brick": make_material("M_Brick", 0.32, 0.16, 0.10),
     "tan": make_material("M_BuggyTan", 0.55, 0.45, 0.30, 0.6),
     "black": make_material("M_Black", 0.04, 0.04, 0.045, 0.7),
     "tire": make_material("M_Tire", 0.02, 0.02, 0.02, 0.95),
     "red": make_material("M_BikeRed", 0.55, 0.05, 0.05, 0.35),
     "chrome": make_material("M_Chrome", 0.75, 0.78, 0.80, 0.25),
-    "white": make_material("M_CarWhite", 0.88, 0.88, 0.86, 0.35),
+    "white": make_material("M_CarWhite", 0.65, 0.65, 0.63, 0.35),
     "glass": make_material("M_Glass", 0.05, 0.08, 0.10, 0.15),
     "seat": make_material("M_Seat", 0.06, 0.06, 0.07, 0.9),
 }
@@ -147,10 +147,32 @@ box(cx + 166, cy + 48, 78, 0.08, 0.34, 0.20, mat="chrome")
 for dx, dy in [(110, -72), (110, 72), (-110, -72), (-110, 72)]:
     wheel(cx + dx, cy + dy, 31, 31, 18)
 
-# Lighting / sky (no SkyAtmosphere/fog: keep mobile path simple and stable)
+# Lighting / sky: SkyAtmosphere for blue sky (black sky fix), tuned sun+skylight
+# intensities so ground is not washed-out white. Mobile-safe defaults.
+spawn(unreal.SkyAtmosphere, 0, 0, 0)
 sun = spawn(unreal.DirectionalLight, 0, 0, 5000)
 sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-50.0, yaw=30.0), False)
-spawn(unreal.SkyLight, 0, 0, 3000)
+try:
+    sun_comp = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    sun_comp.set_editor_property("intensity", 2.5)
+    sun_comp.set_editor_property("atmosphere_sun_light", True)
+    sun_comp.set_editor_property("cast_shadows", True)
+except Exception as e:
+    print("sun setup warning:", e)
+sky_light = spawn(unreal.SkyLight, 0, 0, 3000)
+try:
+    sky_comp = sky_light.get_component_by_class(unreal.SkyLightComponent)
+    sky_comp.set_editor_property("intensity", 0.6)
+    sky_comp.set_editor_property("source_type", unreal.SkyLightSourceType.SLS_CAPTURED_SCENE)
+except Exception as e:
+    print("skylight setup warning:", e)
+fog = spawn(unreal.ExponentialHeightFog, 0, 0, 0)
+try:
+    fog_comp = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
+    fog_comp.set_editor_property("fog_density", 0.0004)
+    fog_comp.set_editor_property("fog_height_falloff", 0.2)
+except Exception as e:
+    print("fog setup warning:", e)
 
 # Player start, looking toward vehicles
 ps = spawn(unreal.PlayerStart, 0, 0, 300)

@@ -2,6 +2,7 @@
 #include "GameTestCharacter.h"
 #include "Engine/Engine.h"
 #include "GameFramework/Pawn.h"
+#include "Camera/PlayerCameraManager.h"
 
 AGameTestPlayerController::AGameTestPlayerController()
 {
@@ -102,6 +103,21 @@ void AGameTestPlayerController::TouchReleased(ETouchIndex::Type FingerIndex, FVe
 void AGameTestPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
+	// Clamp camera pitch so dragging cannot flip the camera under the ground.
+	if (PlayerCameraManager)
+	{
+		PlayerCameraManager->ViewPitchMin = -60.0f;
+		PlayerCameraManager->ViewPitchMax = 60.0f;
+	}
+	{
+		FRotator Rot = GetControlRotation();
+		const float ClampedPitch = FMath::Clamp(FRotator::NormalizeAxis(Rot.Pitch), -60.0f, 60.0f);
+		if (!FMath::IsNearlyEqual(ClampedPitch, Rot.Pitch))
+		{
+			Rot.Pitch = ClampedPitch;
+			SetControlRotation(Rot);
+		}
+	}
 	if (MoveFinger != -1)
 	{
 		if (AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn()))
