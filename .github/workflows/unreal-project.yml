@@ -165,7 +165,7 @@ jobs:
               df -h /
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
-                -clientconfig=Development -build -skipbuildeditor -cook -stage -pak -package \
+                -clientconfig=Shipping -build -skipbuildeditor -cook -stage -pak -package \
                 -archive -archivedirectory=/work/out -utf8output -AdditionalCookerOptions="-DDC-ForceMemoryCache" 2>&1 | grep -v --line-buffered -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" | tee /work/uat.log
               UAT_CODE=${PIPESTATUS[0]}
               echo "UAT_EXIT=$UAT_CODE"
