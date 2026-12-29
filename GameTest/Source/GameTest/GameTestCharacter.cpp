@@ -109,6 +109,74 @@ AGameTestCharacter::AGameTestCharacter()
 	AddPart(TEXT("Gun2_Scope"), CylinderMesh, FVector(52, 26, 33), FRotator(90.f, 0, 0), FVector(0.055f, 0.055f, 0.30f), GunMetal);
 	AddPart(TEXT("Gun2_Bolt"), SphereMesh, FVector(34, 33, 18), FRotator::ZeroRotator, FVector(0.05f, 0.05f, 0.05f), GunDark);
 
+
+	// ---- Deep detail pass v1.2: face, clothing trim, hands, knees, shoes ----
+	const FLinearColor Dark(0.02f, 0.02f, 0.02f);
+	const FLinearColor Trim(0.55f, 0.08f, 0.08f);
+	const FLinearColor Lens(0.10f, 0.35f, 0.55f);
+	// Face: eyes, brows, nose, mouth, ears, jaw
+	AddPart(TEXT("EyeL"), SphereMesh, FVector(10, -7, 96), FRotator::ZeroRotator, FVector(0.035f, 0.035f, 0.035f), Dark);
+	AddPart(TEXT("EyeR"), SphereMesh, FVector(10, 7, 96), FRotator::ZeroRotator, FVector(0.035f, 0.035f, 0.035f), Dark);
+	AddPart(TEXT("BrowL"), CubeMesh, FVector(11, -7, 101), FRotator::ZeroRotator, FVector(0.03f, 0.07f, 0.018f), Hair);
+	AddPart(TEXT("BrowR"), CubeMesh, FVector(11, 7, 101), FRotator::ZeroRotator, FVector(0.03f, 0.07f, 0.018f), Hair);
+	AddPart(TEXT("Nose"), CubeMesh, FVector(12, 0, 92), FRotator::ZeroRotator, FVector(0.07f, 0.045f, 0.09f), Skin);
+	AddPart(TEXT("Mouth"), CubeMesh, FVector(11, 0, 86), FRotator::ZeroRotator, FVector(0.025f, 0.08f, 0.02f), FLinearColor(0.35f,0.15f,0.12f));
+	AddPart(TEXT("EarL"), SphereMesh, FVector(0, -11, 94), FRotator::ZeroRotator, FVector(0.05f, 0.03f, 0.07f), Skin);
+	AddPart(TEXT("EarR"), SphereMesh, FVector(0, 11, 94), FRotator::ZeroRotator, FVector(0.05f, 0.03f, 0.07f), Skin);
+	AddPart(TEXT("Jaw"), SphereMesh, FVector(4, 0, 84), FRotator::ZeroRotator, FVector(0.16f, 0.17f, 0.13f), Skin);
+	// Hair sides/back volume
+	AddPart(TEXT("HairBack"), SphereMesh, FVector(-7, 0, 97), FRotator::ZeroRotator, FVector(0.18f, 0.22f, 0.24f), Hair);
+	AddPart(TEXT("HairTop"), SphereMesh, FVector(1, 0, 106), FRotator::ZeroRotator, FVector(0.22f, 0.21f, 0.14f), Hair);
+	// Baniyan straps, neckline trim, side seams, hem
+	AddPart(TEXT("StrapL"), CubeMesh, FVector(0, -20, 72), FRotator::ZeroRotator, FVector(0.30f, 0.10f, 0.16f), Baniyan);
+	AddPart(TEXT("StrapR"), CubeMesh, FVector(0, 20, 72), FRotator::ZeroRotator, FVector(0.30f, 0.10f, 0.16f), Baniyan);
+	AddPart(TEXT("NeckTrim"), CylinderMesh, FVector(0, 0, 70), FRotator::ZeroRotator, FVector(0.20f, 0.20f, 0.05f), Trim);
+	AddPart(TEXT("Hem"), CubeMesh, FVector(0, 0, -4), FRotator::ZeroRotator, FVector(0.35f, 0.47f, 0.07f), Trim);
+	AddPart(TEXT("PecL"), SphereMesh, FVector(15, -13, 56), FRotator::ZeroRotator, FVector(0.10f, 0.20f, 0.22f), Baniyan);
+	AddPart(TEXT("PecR"), SphereMesh, FVector(15, 13, 56), FRotator::ZeroRotator, FVector(0.10f, 0.20f, 0.22f), Baniyan);
+	// Elbows, wrists, finger blocks
+	AddPart(TEXT("ElbowL"), SphereMesh, FVector(2, -36, 14), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.10f), Skin);
+	AddPart(TEXT("ElbowR"), SphereMesh, FVector(8, 36, 16), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.10f), Skin);
+	AddPart(TEXT("FingersL"), CubeMesh, FVector(30, -29, -9), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
+	AddPart(TEXT("FingersR"), CubeMesh, FVector(36, 31, 0), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
+	// Shorts waistband, pockets, leg hems; knees, calves, ankles, shoe soles/toes/stripes
+	AddPart(TEXT("Waistband"), CubeMesh, FVector(0, 0, 6), FRotator::ZeroRotator, FVector(0.36f,0.48f,0.09f), Dark);
+	AddPart(TEXT("PocketL"), CubeMesh, FVector(16, -17, -8), FRotator::ZeroRotator, FVector(0.04f,0.14f,0.18f), FLinearColor(0.14f,0.14f,0.17f));
+	AddPart(TEXT("PocketR"), CubeMesh, FVector(16, 17, -8), FRotator::ZeroRotator, FVector(0.04f,0.14f,0.18f), FLinearColor(0.14f,0.14f,0.17f));
+	AddPart(TEXT("ShortHemL"), CylinderMesh, FVector(0, -13, -27), FRotator::ZeroRotator, FVector(0.19f,0.19f,0.10f), Shorts);
+	AddPart(TEXT("ShortHemR"), CylinderMesh, FVector(0, 13, -27), FRotator::ZeroRotator, FVector(0.19f,0.19f,0.10f), Shorts);
+	AddPart(TEXT("KneeL"), SphereMesh, FVector(4, -13, -58), FRotator::ZeroRotator, FVector(0.12f,0.12f,0.12f), Skin);
+	AddPart(TEXT("KneeR"), SphereMesh, FVector(4, 13, -58), FRotator::ZeroRotator, FVector(0.12f,0.12f,0.12f), Skin);
+	AddPart(TEXT("CalfL"), SphereMesh, FVector(-5, -13, -68), FRotator::ZeroRotator, FVector(0.11f,0.11f,0.18f), Skin);
+	AddPart(TEXT("CalfR"), SphereMesh, FVector(-5, 13, -68), FRotator::ZeroRotator, FVector(0.11f,0.11f,0.18f), Skin);
+	AddPart(TEXT("SoleL"), CubeMesh, FVector(7, -13, -91), FRotator::ZeroRotator, FVector(0.36f,0.15f,0.045f), Trim);
+	AddPart(TEXT("SoleR"), CubeMesh, FVector(7, 13, -91), FRotator::ZeroRotator, FVector(0.36f,0.15f,0.045f), Trim);
+	AddPart(TEXT("ToeL"), SphereMesh, FVector(22, -13, -87), FRotator::ZeroRotator, FVector(0.10f,0.13f,0.08f), Shoe);
+	AddPart(TEXT("ToeR"), SphereMesh, FVector(22, 13, -87), FRotator::ZeroRotator, FVector(0.10f,0.13f,0.08f), Shoe);
+	// Gun detail: rails, muzzle, trigger guards, lens glass, mag ribs, bipod
+	for (int32 i = 0; i < 6; ++i)
+	{
+		AddPart(*FString::Printf(TEXT("Gun0_Rail%d"), i), CubeMesh, FVector(30 + i * 9, 26, 26), FRotator::ZeroRotator, FVector(0.05f,0.08f,0.035f), GunDark);
+		AddPart(*FString::Printf(TEXT("Gun1_Rail%d"), i), CubeMesh, FVector(30 + i * 9, 26, 26), FRotator::ZeroRotator, FVector(0.05f,0.08f,0.035f), GunDark);
+	}
+	AddPart(TEXT("Gun0_Muzzle"), CylinderMesh, FVector(112, 26, 20), FRotator(90.f,0,0), FVector(0.055f,0.055f,0.12f), GunMetal);
+	AddPart(TEXT("Gun0_Foregrip"), CubeMesh, FVector(68, 26, 6), FRotator(-12.f,0,0), FVector(0.07f,0.06f,0.20f), GunDark);
+	AddPart(TEXT("Gun0_Trigger"), CubeMesh, FVector(34, 26, 6), FRotator::ZeroRotator, FVector(0.14f,0.03f,0.10f), GunDark);
+	AddPart(TEXT("Gun0_Lens"), CylinderMesh, FVector(58, 26, 30), FRotator(90.f,0,0), FVector(0.045f,0.045f,0.02f), Lens);
+	AddPart(TEXT("Gun0_MagRib"), CubeMesh, FVector(50, 26, -2), FRotator(12.f,0,0), FVector(0.11f,0.075f,0.05f), GunMetal);
+	AddPart(TEXT("Gun1_Muzzle"), CylinderMesh, FVector(108, 26, 20), FRotator(90.f,0,0), FVector(0.05f,0.05f,0.10f), GunMetal);
+	AddPart(TEXT("Gun1_Lens"), CubeMesh, FVector(57, 26, 31), FRotator::ZeroRotator, FVector(0.02f,0.06f,0.09f), Lens);
+	AddPart(TEXT("Gun1_MagRib"), CubeMesh, FVector(50, 26, -6), FRotator(24.f,0,0), FVector(0.11f,0.075f,0.05f), GunMetal);
+	AddPart(TEXT("Gun1_Trigger"), CubeMesh, FVector(32, 26, 6), FRotator::ZeroRotator, FVector(0.14f,0.03f,0.10f), GunDark);
+	AddPart(TEXT("Gun2_Muzzle"), CylinderMesh, FVector(138, 26, 20), FRotator(90.f,0,0), FVector(0.05f,0.05f,0.14f), GunMetal);
+	AddPart(TEXT("Gun2_LensF"), CylinderMesh, FVector(68, 26, 33), FRotator(90.f,0,0), FVector(0.06f,0.06f,0.02f), Lens);
+	AddPart(TEXT("Gun2_LensB"), CylinderMesh, FVector(36, 26, 33), FRotator(90.f,0,0), FVector(0.045f,0.045f,0.02f), Lens);
+	AddPart(TEXT("Gun2_Turret"), CylinderMesh, FVector(52, 26, 40), FRotator::ZeroRotator, FVector(0.05f,0.05f,0.07f), GunDark);
+	AddPart(TEXT("Gun2_BipodL"), CubeMesh, FVector(86, 19, 2), FRotator(0,0,18.f), FVector(0.04f,0.04f,0.34f), GunDark);
+	AddPart(TEXT("Gun2_BipodR"), CubeMesh, FVector(86, 33, 2), FRotator(0,0,-18.f), FVector(0.04f,0.04f,0.34f), GunDark);
+	AddPart(TEXT("Gun2_Trigger"), CubeMesh, FVector(36, 26, 7), FRotator::ZeroRotator, FVector(0.14f,0.03f,0.10f), GunDark);
+	AddPart(TEXT("Gun2_Cheek"), CubeMesh, FVector(8, 26, 20), FRotator::ZeroRotator, FVector(0.26f,0.08f,0.07f), FLinearColor(0.20f,0.24f,0.17f));
+
 	for (auto& Pair : Parts)
 	{
 		const FString Name = Pair.Key.ToString();
@@ -205,6 +273,23 @@ void AGameTestCharacter::BuildFemaleLook()
 		FVector(0.06f, 0.55f, 0.16f), Dupatta);
 	AddRuntime(TEXT("DupattaHead"), SphereMesh, FVector(-4, 0, 100), FRotator::ZeroRotator,
 		FVector(0.27f, 0.25f, 0.26f), Dupatta);
+
+	AddRuntime(TEXT("KameezSkirt"), CubeMesh, FVector(0, 0, -28), FRotator::ZeroRotator,
+		FVector(0.40f, 0.56f, 0.55f), Kameez);
+	AddRuntime(TEXT("KameezHem"), CubeMesh, FVector(0, 0, -55), FRotator::ZeroRotator,
+		FVector(0.42f, 0.58f, 0.06f), Dupatta);
+	AddRuntime(TEXT("SleeveL"), CylinderMesh, FVector(0, -36, 42), FRotator(0, 0, 8.f),
+		FVector(0.14f, 0.14f, 0.42f), Kameez);
+	AddRuntime(TEXT("SleeveR"), CylinderMesh, FVector(6, 36, 42), FRotator(0, 0, -8.f),
+		FVector(0.14f, 0.14f, 0.42f), Kameez);
+	AddRuntime(TEXT("DupattaTail"), CubeMesh, FVector(-16, 18, 18), FRotator(10.f, 0, -14.f),
+		FVector(0.05f, 0.24f, 0.85f), Dupatta);
+	AddRuntime(TEXT("ShalwarCuffL"), CylinderMesh, FVector(0, -13, -78), FRotator::ZeroRotator,
+		FVector(0.14f, 0.14f, 0.12f), Shalwar);
+	AddRuntime(TEXT("ShalwarCuffR"), CylinderMesh, FVector(0, 13, -78), FRotator::ZeroRotator,
+		FVector(0.14f, 0.14f, 0.12f), Shalwar);
+	AddRuntime(TEXT("HairLong"), CubeMesh, FVector(-13, 0, 62), FRotator::ZeroRotator,
+		FVector(0.08f, 0.24f, 0.62f), FLinearColor(0.03f,0.03f,0.03f));
 	// Hide gun for lobby female character
 	for (auto& Pair : Parts)
 	{
@@ -391,8 +476,14 @@ void AGameTestCharacter::AnimateBody(float DeltaTime, float Speed2D)
 	SetRot(TEXT("ArmL"), FRotator(-Swing * 0.8f, 0, 8.f));
 	if (BodyRoot && Stance == 0 && !bDead)
 	{
-		const float Bob = FMath::Abs(FMath::Sin(AnimPhase)) * 4.f * Target;
+		// Idle breathing when still; bob + forward lean while running.
+		const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		const float Breathe = (Speed2D <= 30.f) ? FMath::Sin(Time * 1.8f) * 1.2f : 0.f;
+		const float Bob = FMath::Abs(FMath::Sin(AnimPhase)) * 4.f * Target + Breathe;
 		BodyRoot->SetRelativeLocation(FVector(0, 0, Bob));
+		BodyRoot->SetRelativeRotation(FRotator(Target * 7.f, FMath::Sin(AnimPhase) * 3.f * Target, 0.f));
+		SetRot(TEXT("Head"), FRotator(FMath::Sin(AnimPhase * 2.f) * 2.f * Target, 0, 0));
+		SetRot(TEXT("ForeL"), FRotator(35.f - Swing * 0.5f, 0, 0));
 	}
 }
 

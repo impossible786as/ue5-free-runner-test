@@ -33,8 +33,10 @@ public:
 	// Stance: 0 stand, 1 crouch, 2 prone
 	void SetStance(int32 NewStance);
 	void SetADS(bool bNewADS);
+	UFUNCTION(BlueprintCallable)
 	void SetWeapon(int32 Index);
 	void SetShirtColor(const FLinearColor& Color);
+	UFUNCTION(BlueprintCallable)
 	void BuildFemaleLook();
 	void Die();
 	void RespawnAt(const FVector& Location);

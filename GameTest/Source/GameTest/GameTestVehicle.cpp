@@ -96,6 +96,22 @@ void AGameTestVehicle::AddWheel(const FName& Name, const FVector& Location,
 		FVector(Radius * 1.7f / 100.f, (Width + 6.f) / 100.f, 0.09f),
 		FLinearColor(0.75f, 0.75f, 0.78f), SpinPivot);
 
+	// Rim ring + tread blocks so the wheel reads as a real tire.
+	AddPart(*FString::Printf(TEXT("%sRim"), *Name.ToString()), CylinderMesh,
+		FVector::ZeroVector, FRotator(0.f, 0.f, 90.f),
+		FVector(Radius * 1.25f / 100.f, Radius * 1.25f / 100.f, (Width + 2.f) / 100.f),
+		FLinearColor(0.35f, 0.35f, 0.38f), SpinPivot);
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float A = i * 45.f;
+		AddPart(*FString::Printf(TEXT("%sTread%d"), *Name.ToString(), i), CubeMesh,
+			FVector(FMath::Cos(FMath::DegreesToRadians(A)) * Radius * 0.97f, 0,
+				FMath::Sin(FMath::DegreesToRadians(A)) * Radius * 0.97f),
+			FRotator(-A, 0.f, 0.f),
+			FVector(0.16f, (Width + 3.f) / 100.f, 0.10f),
+			FLinearColor(0.06f, 0.06f, 0.06f), SpinPivot);
+	}
+
 	FWheel W;
 	W.SteerPivot = SteerPivot;
 	W.SpinPivot = SpinPivot;
@@ -125,6 +141,26 @@ void AGameTestVehicle::BuildBuggy()
 	AddPart(TEXT("CageTopB"), CubeMesh, FVector(60, 0, 150), FRotator::ZeroRotator, FVector(0.08f, 1.58f, 0.08f), Black);
 	AddPart(TEXT("LightL"), CubeMesh, FVector(185, -50, 15), FRotator::ZeroRotator, FVector(0.15f, 0.3f, 0.3f), Chrome);
 	AddPart(TEXT("LightR"), CubeMesh, FVector(185, 50, 15), FRotator::ZeroRotator, FVector(0.15f, 0.3f, 0.3f), Chrome);
+
+	// Buggy detail: nose slope, fenders, dash, steering, seats backs, spare, exhaust, skid plate
+	AddPart(TEXT("Nose"), CubeMesh, FVector(175, 0, 5), FRotator(-14.f,0,0), FVector(0.55f,1.35f,0.30f), Tan);
+	AddPart(TEXT("Dash"), CubeMesh, FVector(62, 0, 58), FRotator::ZeroRotator, FVector(0.18f,1.45f,0.30f), Black);
+	AddPart(TEXT("Steering"), CylinderMesh, FVector(48, -45, 62), FRotator(65.f,0,0), FVector(0.42f,0.42f,0.05f), Black);
+	AddPart(TEXT("SeatBackL"), CubeMesh, FVector(-72, -45, 68), FRotator(-12.f,0,0), FVector(0.16f,0.58f,0.85f), Seat);
+	AddPart(TEXT("SeatBackR"), CubeMesh, FVector(-72, 45, 68), FRotator(-12.f,0,0), FVector(0.16f,0.58f,0.85f), Seat);
+	AddPart(TEXT("HeadrestL"), CubeMesh, FVector(-82, -45, 112), FRotator::ZeroRotator, FVector(0.14f,0.34f,0.24f), Seat);
+	AddPart(TEXT("HeadrestR"), CubeMesh, FVector(-82, 45, 112), FRotator::ZeroRotator, FVector(0.14f,0.34f,0.24f), Seat);
+	AddPart(TEXT("Spare"), CylinderMesh, FVector(-178, 0, 45), FRotator(90.f,0,0), FVector(0.85f,0.85f,0.28f), Black);
+	AddPart(TEXT("Exhaust"), CylinderMesh, FVector(-150, 62, -18), FRotator(90.f,0,0), FVector(0.09f,0.09f,0.75f), Chrome);
+	AddPart(TEXT("Skid"), CubeMesh, FVector(120, 0, -34), FRotator(10.f,0,0), FVector(1.0f,1.25f,0.07f), Chrome);
+	AddPart(TEXT("TailLightL"), CubeMesh, FVector(-172, -55, 22), FRotator::ZeroRotator, FVector(0.08f,0.30f,0.18f), FLinearColor(0.6f,0.05f,0.05f));
+	AddPart(TEXT("TailLightR"), CubeMesh, FVector(-172, 55, 22), FRotator::ZeroRotator, FVector(0.08f,0.30f,0.18f), FLinearColor(0.6f,0.05f,0.05f));
+	for (float DY : { -88.f, 88.f })
+	{
+		AddPart(*FString::Printf(TEXT("FenderF%d"), (int32)DY), CubeMesh, FVector(120, DY, 48), FRotator::ZeroRotator, FVector(1.15f,0.16f,0.10f), Tan);
+		AddPart(*FString::Printf(TEXT("FenderR%d"), (int32)DY), CubeMesh, FVector(-120, DY, 48), FRotator::ZeroRotator, FVector(1.15f,0.16f,0.10f), Tan);
+		AddPart(*FString::Printf(TEXT("SideBar%d"), (int32)DY), CubeMesh, FVector(-10, DY, 18), FRotator::ZeroRotator, FVector(2.2f,0.09f,0.09f), Black);
+	}
 	AddWheel(TEXT("WheelFL"), FVector(120, -85, -7), 48.f, 34.f, true);
 	AddWheel(TEXT("WheelFR"), FVector(120, 85, -7), 48.f, 34.f, true);
 	AddWheel(TEXT("WheelRL"), FVector(-120, -85, -7), 48.f, 34.f, false);
@@ -144,6 +180,25 @@ void AGameTestVehicle::BuildBike()
 	AddPart(TEXT("Handle"), CubeMesh, FVector(55, 0, 79), FRotator::ZeroRotator, FVector(0.07f, 0.62f, 0.07f), Black);
 	AddPart(TEXT("Lamp"), SphereMesh, FVector(78, 0, 62), FRotator::ZeroRotator, FVector(0.16f, 0.22f, 0.22f), Chrome);
 	AddPart(TEXT("Exhaust"), CubeMesh, FVector(-30, -18, -1), FRotator::ZeroRotator, FVector(0.9f, 0.09f, 0.09f), Chrome);
+
+	// Bike detail: fuel cap, side panels, chain cover, rear rack, mirrors, indicators, mudguards, kickstand
+	AddPart(TEXT("FuelCap"), CylinderMesh, FVector(18, 0, 62), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.04f), Chrome);
+	AddPart(TEXT("PanelL"), CubeMesh, FVector(-28, -16, 30), FRotator::ZeroRotator, FVector(0.55f,0.05f,0.34f), Red);
+	AddPart(TEXT("PanelR"), CubeMesh, FVector(-28, 16, 30), FRotator::ZeroRotator, FVector(0.55f,0.05f,0.34f), Red);
+	AddPart(TEXT("ChainCover"), CubeMesh, FVector(-45, -13, 8), FRotator::ZeroRotator, FVector(0.85f,0.06f,0.20f), Black);
+	AddPart(TEXT("Rack"), CubeMesh, FVector(-92, 0, 52), FRotator::ZeroRotator, FVector(0.42f,0.42f,0.05f), Chrome);
+	AddPart(TEXT("MirrorL"), CubeMesh, FVector(52, -42, 98), FRotator::ZeroRotator, FVector(0.05f,0.20f,0.14f), Chrome);
+	AddPart(TEXT("MirrorR"), CubeMesh, FVector(52, 42, 98), FRotator::ZeroRotator, FVector(0.05f,0.20f,0.14f), Chrome);
+	AddPart(TEXT("MirrorArmL"), CubeMesh, FVector(54, -32, 88), FRotator(0,0,25.f), FVector(0.04f,0.04f,0.30f), Black);
+	AddPart(TEXT("MirrorArmR"), CubeMesh, FVector(54, 32, 88), FRotator(0,0,-25.f), FVector(0.04f,0.04f,0.30f), Black);
+	AddPart(TEXT("IndicatorL"), SphereMesh, FVector(74, -24, 58), FRotator::ZeroRotator, FVector(0.07f,0.07f,0.07f), FLinearColor(0.9f,0.45f,0.05f));
+	AddPart(TEXT("IndicatorR"), SphereMesh, FVector(74, 24, 58), FRotator::ZeroRotator, FVector(0.07f,0.07f,0.07f), FLinearColor(0.9f,0.45f,0.05f));
+	AddPart(TEXT("MudguardF"), CubeMesh, FVector(78, 0, 36), FRotator(-18.f,0,0), FVector(0.55f,0.20f,0.05f), Red);
+	AddPart(TEXT("MudguardR"), CubeMesh, FVector(-82, 0, 34), FRotator(22.f,0,0), FVector(0.60f,0.20f,0.05f), Red);
+	AddPart(TEXT("TailLamp"), CubeMesh, FVector(-96, 0, 44), FRotator::ZeroRotator, FVector(0.08f,0.18f,0.14f), FLinearColor(0.6f,0.05f,0.05f));
+	AddPart(TEXT("Speedo"), CylinderMesh, FVector(58, 0, 84), FRotator(55.f,0,0), FVector(0.14f,0.14f,0.06f), Black);
+	AddPart(TEXT("GripL"), CylinderMesh, FVector(55, -34, 79), FRotator(0,0,90.f), FVector(0.06f,0.06f,0.22f), Black);
+	AddPart(TEXT("GripR"), CylinderMesh, FVector(55, 34, 79), FRotator(0,0,90.f), FVector(0.06f,0.06f,0.22f), Black);
 	AddWheel(TEXT("WheelF"), FVector(75, 0, 0), 33.f, 9.f, true);
 	AddWheel(TEXT("WheelR"), FVector(-75, 0, 0), 33.f, 9.f, false);
 }
@@ -161,6 +216,29 @@ void AGameTestVehicle::BuildHatchback()
 	AddPart(TEXT("BumperR"), CubeMesh, FVector(-168, 0, -10), FRotator::ZeroRotator, FVector(0.18f, 1.5f, 0.32f), Black);
 	AddPart(TEXT("LightL"), CubeMesh, FVector(166, -48, 23), FRotator::ZeroRotator, FVector(0.08f, 0.34f, 0.20f), Chrome);
 	AddPart(TEXT("LightR"), CubeMesh, FVector(166, 48, 23), FRotator::ZeroRotator, FVector(0.08f, 0.34f, 0.20f), Chrome);
+
+	// Hatchback detail: pillars, door outlines/handles, grille, mirrors, plate, wipers, arches
+	AddPart(TEXT("Grille"), CubeMesh, FVector(166, 0, 8), FRotator::ZeroRotator, FVector(0.06f,0.70f,0.22f), Black);
+	AddPart(TEXT("PlateF"), CubeMesh, FVector(178, 0, -12), FRotator::ZeroRotator, FVector(0.03f,0.44f,0.16f), Chrome);
+	AddPart(TEXT("PlateR"), CubeMesh, FVector(-178, 0, 2), FRotator::ZeroRotator, FVector(0.03f,0.44f,0.16f), Chrome);
+	AddPart(TEXT("TailL"), CubeMesh, FVector(-166, -50, 22), FRotator::ZeroRotator, FVector(0.07f,0.30f,0.24f), FLinearColor(0.6f,0.05f,0.05f));
+	AddPart(TEXT("TailR"), CubeMesh, FVector(-166, 50, 22), FRotator::ZeroRotator, FVector(0.07f,0.30f,0.24f), FLinearColor(0.6f,0.05f,0.05f));
+	AddPart(TEXT("Windshield"), CubeMesh, FVector(72, 0, 70), FRotator(-28.f,0,0), FVector(0.05f,1.24f,0.62f), Glass);
+	AddPart(TEXT("RearGlass"), CubeMesh, FVector(-102, 0, 68), FRotator(24.f,0,0), FVector(0.05f,1.20f,0.58f), Glass);
+	for (float DY : { -74.f, 74.f })
+	{
+		AddPart(*FString::Printf(TEXT("DoorF%d"), (int32)DY), CubeMesh, FVector(28, DY, 18), FRotator::ZeroRotator, FVector(0.95f,0.04f,0.58f), FLinearColor(0.78f,0.78f,0.76f));
+		AddPart(*FString::Printf(TEXT("DoorR%d"), (int32)DY), CubeMesh, FVector(-62, DY, 18), FRotator::ZeroRotator, FVector(0.80f,0.04f,0.58f), FLinearColor(0.78f,0.78f,0.76f));
+		AddPart(*FString::Printf(TEXT("HandleF%d"), (int32)DY), CubeMesh, FVector(-8, DY + (DY>0?3:-3), 34), FRotator::ZeroRotator, FVector(0.22f,0.04f,0.05f), Black);
+		AddPart(*FString::Printf(TEXT("HandleR%d"), (int32)DY), CubeMesh, FVector(-92, DY + (DY>0?3:-3), 34), FRotator::ZeroRotator, FVector(0.22f,0.04f,0.05f), Black);
+		AddPart(*FString::Printf(TEXT("Mirror%d"), (int32)DY), CubeMesh, FVector(66, DY + (DY>0?14:-14), 62), FRotator::ZeroRotator, FVector(0.16f,0.08f,0.20f), White);
+		AddPart(*FString::Printf(TEXT("PillarB%d"), (int32)DY), CubeMesh, FVector(-18, DY, 68), FRotator::ZeroRotator, FVector(0.09f,0.05f,0.60f), White);
+		AddPart(*FString::Printf(TEXT("ArchF%d"), (int32)DY), CubeMesh, FVector(110, DY, 8), FRotator::ZeroRotator, FVector(0.78f,0.06f,0.14f), Black);
+		AddPart(*FString::Printf(TEXT("ArchR%d"), (int32)DY), CubeMesh, FVector(-110, DY, 8), FRotator::ZeroRotator, FVector(0.78f,0.06f,0.14f), Black);
+	}
+	AddPart(TEXT("WiperL"), CubeMesh, FVector(84, -28, 52), FRotator(-28.f,0,18.f), FVector(0.03f,0.04f,0.55f), Black);
+	AddPart(TEXT("WiperR"), CubeMesh, FVector(84, 28, 52), FRotator(-28.f,0,-18.f), FVector(0.03f,0.04f,0.55f), Black);
+	AddPart(TEXT("Antenna"), CylinderMesh, FVector(-88, 40, 122), FRotator::ZeroRotator, FVector(0.02f,0.02f,0.42f), Black);
 	AddWheel(TEXT("WheelFL"), FVector(110, -72, -24), 31.f, 18.f, true);
 	AddWheel(TEXT("WheelFR"), FVector(110, 72, -24), 31.f, 18.f, true);
 	AddWheel(TEXT("WheelRL"), FVector(-110, -72, -24), 31.f, 18.f, false);

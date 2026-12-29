@@ -66,7 +66,7 @@ void AGameTestHUD::DrawLobby(float W, float H)
 
 	DrawCenteredText(TEXT("REGISTAN ROYALE"), W * 0.5f, H * 0.07f,
 		FLinearColor(1.f, 0.82f, 0.35f), true);
-	DrawCenteredText(TEXT("v1.1"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
+	DrawCenteredText(TEXT("v1.2"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
 
 	// Settings gear top-right
 	DrawCircleButton(FVector2D(W * 0.94f, H * 0.10f), H * 0.055f,

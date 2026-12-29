@@ -141,6 +141,13 @@ jobs:
               if [ ! -f /work/GameTest/Content/Maps/TestMap.umap ]; then
                 echo "MAP_NOT_CREATED"; exit 1
               fi
+              echo "=== render verification screenshots (best effort) ==="
+              mkdir -p /work/shots
+              if command -v xvfb-run >/dev/null 2>&1; then XVFB="xvfb-run -a -s -screen 0 1280x720x24"; else XVFB=""; echo "no xvfb-run, trying RenderOffScreen directly"; fi
+              timeout 900 $XVFB $UE/Engine/Binaries/Linux/UnrealEditor /work/GameTest/GameTest.uproject                 -ExecutePythonScript=/work/tools/take_shots.py                 -RenderOffScreen -unattended -nopause -nosplash -stdout -FullStdOutLogOutput 2>&1 | tee /work/shots.log | tail -40
+              echo "SHOTS_EXIT=${PIPESTATUS[0]}"
+              ls -lh /work/shots/ 2>/dev/null || echo "SHOTS_NONE"
+              grep -E "SHOT_OK|SHOT_FAIL|TAKE_SHOTS" /work/shots.log 2>/dev/null | head -20 || true
               echo "=== InstalledPlatforms before ==="
               grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
               echo "=== Android dirs in image ==="
@@ -228,6 +235,8 @@ jobs:
           [ -f work/compile.log ] && FILES+=(work/compile.log)
           [ -f work/editor.log ] && FILES+=(work/editor.log)
           [ -f work/uat.log ] && FILES+=(work/uat.log)
+          for f in work/shots/*.png; do [ -f "$f" ] && FILES+=("$f"); done
+          echo "release files: ${FILES[*]}"
           gh release create "$TAG" "${FILES[@]}" \
             --repo "${{ github.repository }}" \
             --title "GameTest APK build ${{ github.run_number }}" \
@@ -265,6 +274,17 @@ jobs:
         run: |
           gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("ue-android-intermediate-")) | select(.key != "ue-android-intermediate-${{ github.run_id }}") | .id' | while read id; do echo "deleting old cache $id"; gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" || true; done
           gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | [.key, .size_in_bytes] | @tsv' || true
+
+      - name: Upload verification screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            work/shots/*.png
+            work/shots.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload logs only (small)
         if: always()

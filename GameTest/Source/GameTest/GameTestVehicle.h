@@ -24,6 +24,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	// Call right after spawn (before first tick matters) to build the body.
+	UFUNCTION(BlueprintCallable)
 	void SetupVehicle(int32 InType);
 	int32 VehicleType = 0;
 	FString VehicleName = TEXT("VEHICLE");
