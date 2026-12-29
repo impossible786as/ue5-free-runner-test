@@ -27,8 +27,14 @@ jobs:
           for d in /usr/local/lib/android/sdk/build-tools/*; do [ "$d" = "/usr/local/lib/android/sdk/build-tools/36.0.0" ] || sudo rm -rf "$d"; done
           sudo apt-get clean || true
           docker system prune -af --volumes || true
+          # Extra host bloat not needed for this build (keep SDK36/NDK27/JDK21/dotnet)
+          sudo rm -rf /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/sources /usr/local/lib/android/sdk/extras || true
+          for d in /usr/lib/jvm/*; do [ "$d" = "/usr/lib/jvm/temurin-21-jdk-amd64" ] || sudo rm -rf "$d"; done
+          sudo rm -rf /opt/google /usr/local/go /usr/local/julia* /usr/local/share/vcpkg /home/linuxbrew /usr/lib/libreoffice /usr/share/gradle* /usr/share/maven* /opt/rust /usr/local/rustup || true
+          rm -rf ~/.cache ~/.gradle ~/.m2 ~/.npm ~/.nuget ~/.cargo ~/.rustup || true
+          sudo rm -rf /var/cache/apt/archives/*.deb || true
           ls /usr/local/lib/android/sdk/ndk
-          df -h /
+          echo "=== df after free-disk ==="; df -h /
 
       - name: Login and pull Unreal image
         run: |
@@ -70,14 +76,21 @@ jobs:
 
       - name: Prune restored cache (disk)
         run: |
+          echo "=== restored cache size ==="
           du -sh work/GameTest/Intermediate 2>/dev/null || true
+          du -sh work/GameTest/Intermediate/Build/* 2>/dev/null | sort -h || true
           rm -rf work/GameTest/Intermediate/Android work/GameTest/Intermediate/Cooked work/GameTest/Saved 2>/dev/null || true
+          # Shipping only: Development/DebugGame intermediates duplicate the
+          # Shipping objects and bloated the cache after the config switch.
+          find work/GameTest/Intermediate/Build -type d \( -name Development -o -name DebugGame -o -name Debug \) -prune -exec rm -rf {} + 2>/dev/null || true
+          rm -rf work/GameTest/Intermediate/DerivedDataCache 2>/dev/null || true
+          find work/GameTest/Intermediate \( -name "*.pdb" -o -name "*.debug" -o -name "*.sym" \) -delete 2>/dev/null || true
           find work/GameTest/Intermediate -type d -iname "*vulkan*" -exec rm -rf {} + 2>/dev/null || true
           ls work/GameTest/Intermediate/Build 2>/dev/null || true
           rm -rf work/GameTest/Intermediate/Build/Linux work/GameTest/Intermediate/Build/LinuxEditor 2>/dev/null || true
-          echo "pruned stale Linux editor intermediate (clang crash-loop guard)"
+          echo "pruned cache to Shipping only + stale Linux editor intermediate"
           du -sh work/GameTest/Intermediate 2>/dev/null || true
-          df -h /
+          echo "=== df after cache prune ==="; df -h /
 
       - name: Create map and package Android APK
         timeout-minutes: 340
@@ -115,6 +128,7 @@ jobs:
                 -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload -NoUBA 2>&1 | grep -v --line-buffered -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" | tee /work/compile.log | tail -50
               COMPILE_CODE=${PIPESTATUS[0]}
               echo "COMPILE_EXIT=$COMPILE_CODE"
+              echo "=== df after editor compile ==="; df -h /; du -sh /work/GameTest/Intermediate 2>/dev/null || true
               if [ $COMPILE_CODE -ne 0 ]; then exit $COMPILE_CODE; fi
               ls /work/GameTest/Binaries/Linux/ 2>/dev/null || true
               echo "=== create level via editor python ==="
@@ -140,6 +154,7 @@ jobs:
               fi
               find /ue-src/Engine/Source/ThirdParty/ICU -name "*.a" 2>/dev/null | head -5
               find /ue-src/Engine/Source/ThirdParty/OpenSSL -name "*.a" 2>/dev/null | head -5
+              echo "=== df after GitDependencies ==="; df -h /; du -sh /ue-src 2>/dev/null || true
               echo "=== overlay missing Android source files ==="
               find /ue-src/Engine -exec touch -t 202501010000 {} + 2>/dev/null; echo "overlay timestamps fixed"
               python3 /work/tools/overlay_move.py /ue-src/Engine/Source $UE/Engine/Source/ 2>/dev/null; echo "source overlay done"
@@ -161,8 +176,9 @@ jobs:
               ls $UE/Engine/Build/ | head -30
               find $UE/Engine/Build $UE/Engine/Binaries -maxdepth 3 -iname "*installed*" 2>/dev/null | head -20
               rm -rf /work/GameTest/Intermediate/Android/arm64/jni /work/GameTest/Intermediate/Android/arm64/gradle 2>/dev/null; chmod -R a+rwX /work/GameTest/Intermediate 2>/dev/null; echo "jni pruned, intermediate chmod done"
+              rm -rf /work/GameTest/Intermediate/Cooked /work/GameTest/Saved/StagedBuilds /work/GameTest/Intermediate/DerivedDataCache 2>/dev/null; echo "pruned cooked/staged/DDC before UAT"
               echo "=== package Android ==="
-              df -h /
+              echo "=== df before UAT ==="; df -h /; du -sh /work/GameTest/Intermediate 2>/dev/null || true
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
                 -clientconfig=Shipping -build -skipbuildeditor -cook -stage -pak -package \
@@ -179,25 +195,6 @@ jobs:
           grep -E "CREATE_LEVEL|MAP_NOT_CREATED|UAT_EXIT|BUILD SUCCESSFUL|BUILD FAILED" work/editor.log work/uat.log 2>/dev/null | head -20 || true
           df -h /
           exit $DOCKER_EXIT
-
-      - name: Save compile cache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            work/GameTest/Intermediate
-            !work/GameTest/Intermediate/Android
-            !work/GameTest/Intermediate/Cooked
-          key: ue-android-intermediate-${{ github.run_id }}
-
-
-      - name: Delete old compile caches (keep latest only)
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("ue-android-intermediate-")) | select(.key != "ue-android-intermediate-${{ github.run_id }}") | .id' | while read id; do echo "deleting old cache $id"; gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" || true; done
-          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | [.key, .size_in_bytes] | @tsv' || true
 
       - name: Publish APK to GitHub Release
         if: always()
@@ -236,6 +233,36 @@ jobs:
             --target "${{ github.sha }}" \
           || gh release upload "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" --clobber
           echo "RELEASE_TAG=$TAG"
+
+      - name: Prune cache before save (Shipping only)
+        if: always()
+        run: |
+          echo "=== intermediate size before cache save ==="
+          du -sh work/GameTest/Intermediate 2>/dev/null || true
+          find work/GameTest/Intermediate/Build -type d \( -name Development -o -name DebugGame -o -name Debug \) -prune -exec rm -rf {} + 2>/dev/null || true
+          rm -rf work/GameTest/Intermediate/Android work/GameTest/Intermediate/Cooked work/GameTest/Intermediate/DerivedDataCache work/GameTest/Saved 2>/dev/null || true
+          find work/GameTest/Intermediate \( -name "*.pdb" -o -name "*.debug" -o -name "*.sym" \) -delete 2>/dev/null || true
+          du -sh work/GameTest/Intermediate 2>/dev/null || true
+          echo "=== df before cache save ==="; df -h /
+
+      - name: Save compile cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            work/GameTest/Intermediate
+            !work/GameTest/Intermediate/Android
+            !work/GameTest/Intermediate/Cooked
+          key: ue-android-intermediate-${{ github.run_id }}
+
+
+      - name: Delete old compile caches (keep latest only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("ue-android-intermediate-")) | select(.key != "ue-android-intermediate-${{ github.run_id }}") | .id' | while read id; do echo "deleting old cache $id"; gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" || true; done
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | [.key, .size_in_bytes] | @tsv' || true
 
       - name: Upload logs only (small)
         if: always()
