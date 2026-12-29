@@ -6,6 +6,7 @@ on:
 permissions:
   contents: write
   packages: read
+  actions: write
 
 jobs:
   apk:
@@ -69,6 +70,9 @@ jobs:
           du -sh work/GameTest/Intermediate 2>/dev/null || true
           rm -rf work/GameTest/Intermediate/Android work/GameTest/Intermediate/Cooked work/GameTest/Saved 2>/dev/null || true
           find work/GameTest/Intermediate -type d -iname "*vulkan*" -exec rm -rf {} + 2>/dev/null || true
+          ls work/GameTest/Intermediate/Build 2>/dev/null || true
+          rm -rf work/GameTest/Intermediate/Build/Linux work/GameTest/Intermediate/Build/LinuxEditor 2>/dev/null || true
+          echo "pruned stale Linux editor intermediate (clang crash-loop guard)"
           du -sh work/GameTest/Intermediate 2>/dev/null || true
           df -h /
 
@@ -79,7 +83,7 @@ jobs:
           mkdir -p work && cp -r GameTest tools work/ && chmod -R 777 work
           JDK21="${JAVA_HOME_21_X64:-/usr/lib/jvm/temurin-21-jdk-amd64}"
           echo "JDK21=$JDK21"
-          docker run --rm --entrypoint /bin/bash \
+          docker run --rm --shm-size=4g --cap-add=SYS_PTRACE --entrypoint /bin/bash \
             -v "$PWD/work:/work" \
             -v /usr/local/lib/android/sdk:/opt/android-sdk \
             -v "$JDK21:/opt/jdk21:ro" \
@@ -104,8 +108,8 @@ jobs:
               ls $UE/Engine/Build/BatchFiles/Linux/ 2>/dev/null | head
               echo "LINUX_MULTIARCH_ROOT=$LINUX_MULTIARCH_ROOT"
               which clang clang++ gcc g++ || true
-              $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development \
-                -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload 2>&1 | tee /work/compile.log | tail -50
+              timeout 1800 $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development \
+                -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload -NoUBA 2>&1 | grep -v --line-buffered -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" | tee /work/compile.log | tail -50
               COMPILE_CODE=${PIPESTATUS[0]}
               echo "COMPILE_EXIT=$COMPILE_CODE"
               if [ $COMPILE_CODE -ne 0 ]; then exit $COMPILE_CODE; fi
@@ -159,7 +163,7 @@ jobs:
               $UE/Engine/Build/BatchFiles/RunUAT.sh BuildCookRun \
                 -project=/work/GameTest/GameTest.uproject -noP4 -platform=Android -cookflavor=ASTC \
                 -clientconfig=Development -build -skipbuildeditor -cook -stage -pak -package \
-                -archive -archivedirectory=/work/out -utf8output -AdditionalCookerOptions="-DDC-ForceMemoryCache" 2>&1 | tee /work/uat.log
+                -archive -archivedirectory=/work/out -utf8output -AdditionalCookerOptions="-DDC-ForceMemoryCache" 2>&1 | grep -v --line-buffered -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" | tee /work/uat.log
               UAT_CODE=${PIPESTATUS[0]}
               echo "UAT_EXIT=$UAT_CODE"
               find /work -name "*.apk" -exec ls -lh {} \;
@@ -183,6 +187,14 @@ jobs:
             !work/GameTest/Intermediate/Cooked
           key: ue-android-intermediate-${{ github.run_id }}
 
+
+      - name: Delete old compile caches (keep latest only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("ue-android-intermediate-")) | select(.key != "ue-android-intermediate-${{ github.run_id }}") | .id' | while read id; do echo "deleting old cache $id"; gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" || true; done
+          gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --jq '.actions_caches[] | [.key, .size_in_bytes] | @tsv' || true
 
       - name: Publish APK to GitHub Release
         if: always()
