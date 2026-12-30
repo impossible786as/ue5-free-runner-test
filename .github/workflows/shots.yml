@@ -59,15 +59,18 @@ jobs:
               echo "APT_EXIT=$?"
               tail -5 /work/apt.log
               which Xvfb xvfb-run; ls /usr/share/vulkan/icd.d/ 2>/dev/null
+              mkdir -p /work/GameTest/Content/Maps /work/GameTest/Content/Textures /work/GameTest/Content/Materials /work/shots
               chmod -R 777 /work
               run_ue() { su ue4 -c "HOME=/home/ue4 LIBGL_ALWAYS_SOFTWARE=1 $1"; }
-              mkdir -p /work/GameTest/Content/Maps /work/shots
+              ls -ld /work/GameTest/Content /work/GameTest/Content/Maps
+              su ue4 -c 'test -w /work/GameTest/Content && test -w /work/GameTest/Content/Maps && echo CONTENT_WRITABLE' || echo CONTENT_NOT_WRITABLE
               echo "=== compile editor module (Linux) ==="
               run_ue "timeout 1800 $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload -NoUBA" > /work/compile.log 2>&1
               COMPILE_CODE=$?
               grep -v -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" /work/compile.log | tail -30
               echo "COMPILE_EXIT=$COMPILE_CODE"
               if [ $COMPILE_CODE -ne 0 ]; then exit $COMPILE_CODE; fi
+              chmod -R 777 /work/GameTest/Content /work/shots
               echo "=== create level via editor python ==="
               run_ue "timeout 900 $UE/Engine/Binaries/Linux/UnrealEditor-Cmd /work/GameTest/GameTest.uproject -ExecutePythonScript=/work/tools/create_level.py -unattended -nopause -nosplash -stdout -FullStdOutLogOutput -nullrhi" > /work/editor.log 2>&1
               echo "EDITOR_EXIT=$?"
