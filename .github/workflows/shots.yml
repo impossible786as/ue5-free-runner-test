@@ -63,7 +63,7 @@ jobs:
               chmod -R 777 /work
               run_ue() { su ue4 -c "HOME=/home/ue4 LIBGL_ALWAYS_SOFTWARE=1 $1"; }
               ls -ld /work/GameTest/Content /work/GameTest/Content/Maps
-              su ue4 -c 'test -w /work/GameTest/Content && test -w /work/GameTest/Content/Maps && echo CONTENT_WRITABLE' || echo CONTENT_NOT_WRITABLE
+              su ue4 -c "test -w /work/GameTest/Content && test -w /work/GameTest/Content/Maps && echo CONTENT_WRITABLE" || echo CONTENT_NOT_WRITABLE
               echo "=== compile editor module (Linux) ==="
               run_ue "timeout 1800 $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload -NoUBA" > /work/compile.log 2>&1
               COMPILE_CODE=$?
