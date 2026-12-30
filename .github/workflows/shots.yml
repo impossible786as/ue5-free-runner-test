@@ -1,0 +1,125 @@
+name: Screenshot Verification Only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /opt/ghc /usr/local/share/boost /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell /usr/share/miniconda /opt/microsoft /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/share/chromium || true
+          sudo apt-get clean || true
+          docker system prune -af --volumes || true
+          df -h /
+
+      - name: Login and pull Unreal image
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u impossible786as --password-stdin
+          time docker pull "$UE_IMAGE"
+          df -h /
+
+      - name: Restore compile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/GameTest/Intermediate
+            !work/GameTest/Intermediate/Android
+            !work/GameTest/Intermediate/Cooked
+          key: ue-android-intermediate-${{ github.run_id }}
+          restore-keys: |
+            ue-android-intermediate-
+
+      - name: Compile editor, create level, render screenshots under xvfb
+        timeout-minutes: 150
+        run: |
+          set +e
+          mkdir -p work && cp -r GameTest tools work/ && chmod -R 777 work
+          rm -rf work/GameTest/Intermediate/Android work/GameTest/Intermediate/Cooked work/GameTest/Saved 2>/dev/null || true
+          rm -rf work/GameTest/Intermediate/Build/Linux work/GameTest/Intermediate/Build/LinuxEditor 2>/dev/null || true
+          docker run --rm --shm-size=4g --cap-add=SYS_PTRACE --user root --entrypoint /bin/bash \
+            -v "$PWD/work:/work" \
+            "$UE_IMAGE" -lc '
+              set +e
+              UE=/home/ue4/UnrealEngine
+              export HOME=/home/ue4
+              echo "=== install xvfb + software GL/Vulkan ==="
+              apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb x11-utils libgl1-mesa-dri libegl1-mesa mesa-vulkan-drivers libvulkan1 > /work/apt.log 2>&1
+              echo "APT_EXIT=$?"
+              tail -5 /work/apt.log
+              which Xvfb xvfb-run; ls /usr/share/vulkan/icd.d/ 2>/dev/null
+              chmod -R 777 /work
+              run_ue() { su ue4 -c "HOME=/home/ue4 LIBGL_ALWAYS_SOFTWARE=1 $1"; }
+              mkdir -p /work/GameTest/Content/Maps /work/shots
+              echo "=== compile editor module (Linux) ==="
+              run_ue "timeout 1800 $UE/Engine/Build/BatchFiles/Linux/Build.sh GameTestEditor Linux Development -Project=/work/GameTest/GameTest.uproject -WaitMutex -NoHotReload -NoUBA" > /work/compile.log 2>&1
+              COMPILE_CODE=$?
+              grep -v -e "CHAINED-SIGNAL" -e "__cxa_thread_atexit" -e "CALLSTACK:" /work/compile.log | tail -30
+              echo "COMPILE_EXIT=$COMPILE_CODE"
+              if [ $COMPILE_CODE -ne 0 ]; then exit $COMPILE_CODE; fi
+              echo "=== create level via editor python ==="
+              run_ue "timeout 900 $UE/Engine/Binaries/Linux/UnrealEditor-Cmd /work/GameTest/GameTest.uproject -ExecutePythonScript=/work/tools/create_level.py -unattended -nopause -nosplash -stdout -FullStdOutLogOutput -nullrhi" > /work/editor.log 2>&1
+              echo "EDITOR_EXIT=$?"
+              tail -20 /work/editor.log
+              ls -la /work/GameTest/Content/Maps/ || true
+              if [ ! -f /work/GameTest/Content/Maps/TestMap.umap ]; then echo "MAP_NOT_CREATED"; exit 1; fi
+              echo "=== render screenshots under xvfb ==="
+              chmod -R 777 /work/shots
+              run_ue "timeout 1200 xvfb-run -a -s \"-screen 0 1280x720x24\" $UE/Engine/Binaries/Linux/UnrealEditor /work/GameTest/GameTest.uproject -ExecutePythonScript=/work/tools/take_shots.py -RenderOffScreen -unattended -nopause -nosplash -stdout -FullStdOutLogOutput" > /work/shots.log 2>&1
+              echo "SHOTS_EXIT=$?"
+              grep -E "SHOT_OK|SHOT_FAIL|TAKE_SHOTS" /work/shots.log | head -20 || true
+              tail -30 /work/shots.log
+              ls -lh /work/shots/ || echo "SHOTS_NONE"
+              COUNT=$(ls /work/shots/*.png 2>/dev/null | wc -l)
+              echo "SHOT_COUNT=$COUNT"
+              chmod -R 777 /work 2>/dev/null || true
+              [ "$COUNT" -gt 0 ]
+            '
+          DOCKER_EXIT=$?
+          echo "docker exit: $DOCKER_EXIT"
+          ls -lh work/shots/ 2>/dev/null || echo "SHOTS_NONE_HOST"
+          exit $DOCKER_EXIT
+
+      - name: Publish screenshots to Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="shots-${{ github.run_number }}"
+          FILES=()
+          for f in work/shots/*.png; do [ -f "$f" ] && FILES+=("$f"); done
+          [ -f work/shots.log ] && FILES+=(work/shots.log)
+          [ -f work/editor.log ] && FILES+=(work/editor.log)
+          [ -f work/compile.log ] && FILES+=(work/compile.log)
+          echo "release files: ${FILES[*]}"
+          if [ ${#FILES[@]} -eq 0 ]; then echo "nothing to publish"; exit 1; fi
+          gh release create "$TAG" "${FILES[@]}" \
+            --repo "${{ github.repository }}" \
+            --title "Screenshot verification run ${{ github.run_number }}" \
+            --notes "Editor-rendered comparison screenshots (xvfb, software rendering) from workflow run ${{ github.run_number }}. No APK in this release." \
+            --target "${{ github.sha }}" \
+          || gh release upload "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" --clobber
+          echo "RELEASE_TAG=$TAG"
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            work/shots/*.png
+            work/shots.log
+            work/editor.log
+          if-no-files-found: ignore
+          retention-days: 14
