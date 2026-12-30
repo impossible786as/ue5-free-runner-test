@@ -1,5 +1,5 @@
 
-# GameTest map v1.2 - every place individually designed.
+# GameTest map v1.3 - every place individually designed.
 # LAYOUT PLAN (cm, ground 400x400m, roads cross at 0,0):
 #  Village center / spawn plaza (0,0) - vehicles + loot crates
 #  Bazaar row: shops along east road north side (x 1500..6500, y 900)
@@ -345,25 +345,89 @@ for gx,gy,yaw in [(900,900,20),(-900,900,-35),(3200,700,70),(-4200,-1400,10),
     box(gx,gy,62,0.12,0.07,0.22,yaw=yaw,mat="seat")
 
 # ---------- sky / lighting ----------
+# Inverted sky dome: unlit gradient material (deep blue top -> pale horizon).
+# Reliable blue sky on mobile even if SkyAtmosphere renders black.
+try:
+    grad = {}
+    def sky_pixel(x, y, s):
+        t = y / float(s)  # sphere UV v: 0 top pole area .. 1 bottom
+        if t < 0.5:
+            k = t / 0.5
+            return (38 + 70*k, 96 + 74*k, 205 + 35*k)
+        k = (t - 0.5) / 0.5
+        return (108 + 90*k, 170 + 55*k, 240 - 30*k)
+    png = os.path.join(TEXDIR, "skygrad.png")
+    write_png(png, 256, sky_pixel)
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", png)
+    task.set_editor_property("destination_path", "/Game/Textures")
+    task.set_editor_property("destination_name", "T_skygrad")
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("save", True)
+    asset_tools.import_asset_tasks([task])
+    sky_tex = unreal.EditorAssetLibrary.load_asset("/Game/Textures/T_skygrad")
+    sky_path = "/Game/Materials/M_SkyDome"
+    if unreal.EditorAssetLibrary.does_asset_exist(sky_path):
+        unreal.EditorAssetLibrary.delete_asset(sky_path)
+    sky_mat = asset_tools.create_asset("M_SkyDome", "/Game/Materials",
+        unreal.Material, unreal.MaterialFactoryNew())
+    sky_mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    sky_mat.set_editor_property("two_sided", True)
+    sample = unreal.MaterialEditingLibrary.create_material_expression(
+        sky_mat, unreal.MaterialExpressionTextureSample, -350, 0)
+    sample.set_editor_property("texture", sky_tex)
+    unreal.MaterialEditingLibrary.connect_material_property(
+        sample, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    unreal.MaterialEditingLibrary.recompile_material(sky_mat)
+    unreal.EditorAssetLibrary.save_asset(sky_path)
+    dome = box(0, 0, 0, -620, 620, 620, mesh=sphere, label="SkyDome")
+    dc = dome.get_editor_property("static_mesh_component")
+    dc.set_material(0, sky_mat)
+    dc.set_editor_property("cast_shadow", False)
+    dc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    print("SKY_DOME_OK")
+except Exception as e:
+    print("SKY_DOME_FAIL", e)
 spawn(unreal.SkyAtmosphere,0,0,0)
 sun = spawn(unreal.DirectionalLight,0,0,5000)
 sun.set_actor_rotation(unreal.Rotator(roll=0.0,pitch=-50.0,yaw=30.0),False)
 try:
     c = sun.get_component_by_class(unreal.DirectionalLightComponent)
-    c.set_editor_property("intensity",2.5); c.set_editor_property("atmosphere_sun_light",True)
+    c.set_editor_property("intensity",3.5); c.set_editor_property("atmosphere_sun_light",True)
     c.set_editor_property("cast_shadows",True)
 except Exception as e: print("sun warning",e)
 sky = spawn(unreal.SkyLight,0,0,3000)
 try:
     c = sky.get_component_by_class(unreal.SkyLightComponent)
-    c.set_editor_property("intensity",0.6)
+    c.set_editor_property("intensity",1.0)
     c.set_editor_property("source_type",unreal.SkyLightSourceType.SLS_CAPTURED_SCENE)
 except Exception as e: print("sky warning",e)
 fog = spawn(unreal.ExponentialHeightFog,0,0,0)
 try:
     c = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
-    c.set_editor_property("fog_density",0.00035); c.set_editor_property("fog_height_falloff",0.2)
+    c.set_editor_property("fog_density",0.00030); c.set_editor_property("fog_height_falloff",0.2)
+    c.set_editor_property("fog_inscattering_color", unreal.LinearColor(0.55,0.72,0.95,1.0))
 except Exception as e: print("fog warning",e)
+# Lobby fill light so characters read clearly against the plaza
+try:
+    fill = spawn(unreal.PointLight, -650, 0, 420)
+    fc = fill.get_component_by_class(unreal.PointLightComponent)
+    fc.set_editor_property("intensity", 90000.0)
+    fc.set_editor_property("attenuation_radius", 2600.0)
+    fc.set_editor_property("cast_shadows", False)
+    print("LOBBY_FILL_OK")
+except Exception as e: print("fill warning",e)
+# Fixed exposure volume (auto-exposure off in ini; bias lifts mobile image)
+try:
+    ppv = spawn(unreal.PostProcessVolume, 0, 0, 500)
+    ppv.set_editor_property("unbound", True)
+    st = ppv.get_editor_property("settings")
+    st.set_editor_property("override_auto_exposure_bias", True)
+    st.set_editor_property("auto_exposure_bias", 0.6)
+    ppv.set_editor_property("settings", st)
+    print("EXPOSURE_VOLUME_OK")
+except Exception as e: print("ppv warning",e)
 
 ps = spawn(unreal.PlayerStart,0,0,300)
 ps.set_actor_rotation(unreal.Rotator(roll=0.0,pitch=0.0,yaw=0.0),False)

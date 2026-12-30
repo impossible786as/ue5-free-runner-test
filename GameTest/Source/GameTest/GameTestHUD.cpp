@@ -22,39 +22,35 @@ void AGameTestHUD::DrawCenteredText(const FString& Text, float X, float Y,
 	DrawText(Text, Color, X - TW * 0.5f, Y - TH * 0.5f, Font);
 }
 
-void AGameTestHUD::DrawCircleButton(const FVector2D& Center, float Radius,
-	const FLinearColor& Color, const FString& Label)
+void AGameTestHUD::DrawRing(const FVector2D& Center, float Radius,
+	const FLinearColor& Color, float Thickness)
 {
-	// Translucent fill via concentric rings, then outline + label
-	for (float R = Radius; R > Radius * 0.25f; R -= Radius * 0.18f)
-	{
-		const int32 Segments = 36;
-		FVector2D Prev(Center.X + R, Center.Y);
-		for (int32 i = 1; i <= Segments; ++i)
-		{
-			const float Angle = (float)i / Segments * 2.f * PI;
-			const FVector2D Next(Center.X + FMath::Cos(Angle) * R,
-				Center.Y + FMath::Sin(Angle) * R);
-			FLinearColor Fill = Color;
-			Fill.A = 0.10f;
-			DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Fill, Radius * 0.20f);
-			Prev = Next;
-		}
-	}
-	const int32 Segments = 40;
+	const int32 Segments = 44;
 	FVector2D Prev(Center.X + Radius, Center.Y);
 	for (int32 i = 1; i <= Segments; ++i)
 	{
 		const float Angle = (float)i / Segments * 2.f * PI;
 		const FVector2D Next(Center.X + FMath::Cos(Angle) * Radius,
 			Center.Y + FMath::Sin(Angle) * Radius);
-		DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, 3.f);
+		DrawLine(Prev.X, Prev.Y, Next.X, Next.Y, Color, Thickness);
 		Prev = Next;
 	}
+}
+
+void AGameTestHUD::DrawCircleButton(const FVector2D& Center, float Radius,
+	const FLinearColor& Color, const FString& Label)
+{
+	// Outline ring + fill capped at 15% alpha (non-overlapping rings).
+	FLinearColor Fill = Color;
+	Fill.A = FMath::Min(0.15f, Color.A * 0.15f);
+	const float Step = FMath::Max(6.f, Radius * 0.22f);
+	for (float R = Radius - Step * 0.5f; R > Step * 0.5f; R -= Step)
+		DrawRing(Center, R, Fill, Step);
+	FLinearColor Outline = Color;
+	Outline.A = FMath::Max(0.75f, Color.A);
+	DrawRing(Center, Radius, Outline, 3.f);
 	if (!Label.IsEmpty())
-	{
 		DrawCenteredText(Label, Center.X, Center.Y, FLinearColor::White, false);
-	}
 }
 
 void AGameTestHUD::DrawLobby(float W, float H)
@@ -66,7 +62,7 @@ void AGameTestHUD::DrawLobby(float W, float H)
 
 	DrawCenteredText(TEXT("REGISTAN ROYALE"), W * 0.5f, H * 0.07f,
 		FLinearColor(1.f, 0.82f, 0.35f), true);
-	DrawCenteredText(TEXT("v1.2"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
+	DrawCenteredText(TEXT("v1.3"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
 
 	// Settings gear top-right
 	DrawCircleButton(FVector2D(W * 0.94f, H * 0.10f), H * 0.055f,
@@ -98,7 +94,7 @@ void AGameTestHUD::DrawSettings(float W, float H)
 {
 	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetOwningPlayerController());
 	if (!PC) return;
-	DrawPanel(0, 0, W, H, FLinearColor(0.02f, 0.03f, 0.06f, 0.45f));
+	DrawPanel(0, 0, W, H, FLinearColor(0.02f, 0.03f, 0.06f, 0.92f));
 	DrawCenteredText(TEXT("CONTROLS - DRAG BUTTONS TO YOUR PLACE"), W * 0.5f, H * 0.08f,
 		FLinearColor(1.f, 0.82f, 0.35f), true);
 
@@ -127,14 +123,30 @@ void AGameTestHUD::DrawGameplay(float W, float H)
 	// Crosshair
 	const float CX = W * 0.5f, CY = H * 0.5f;
 	const FLinearColor White(1, 1, 1, 0.9f);
-	if (Char->bADS)
+	if (Char->bADS && Char->WeaponIndex == 2)
 	{
-		// Scope overlay: dark corners + circle
-		DrawPanel(0, 0, W, H * 0.18f, FLinearColor(0, 0, 0, 0.85f));
-		DrawPanel(0, H * 0.82f, W, H * 0.18f, FLinearColor(0, 0, 0, 0.85f));
-		DrawCircleButton(FVector2D(CX, CY), H * 0.34f, FLinearColor(0, 0, 0, 0.9f), TEXT(""));
-		DrawLine(CX - H * 0.34f, CY, CX + H * 0.34f, CY, FLinearColor(0, 0, 0, 0.8f), 1.5f);
-		DrawLine(CX, CY - H * 0.34f, CX, CY + H * 0.34f, FLinearColor(0, 0, 0, 0.8f), 1.5f);
+		// Sniper scope only: black outside circle, transparent center.
+		const float R = H * 0.36f;
+		const FLinearColor Black(0, 0, 0, 1.f);
+		DrawPanel(0, 0, W, FMath::Max(0.f, CY - R), Black);
+		DrawPanel(0, CY + R, W, FMath::Max(0.f, H - (CY + R)), Black);
+		const float Strip = 6.f;
+		for (float Y = CY - R; Y < CY + R; Y += Strip)
+		{
+			const float DY = (Y + Strip * 0.5f) - CY;
+			const float Half = FMath::Sqrt(FMath::Max(0.f, R * R - DY * DY));
+			DrawPanel(0, Y, FMath::Max(0.f, CX - Half), Strip, Black);
+			DrawPanel(CX + Half, Y, FMath::Max(0.f, W - (CX + Half)), Strip, Black);
+		}
+		DrawRing(FVector2D(CX, CY), R, Black, 4.f);
+		DrawLine(CX - R, CY, CX + R, CY, FLinearColor(0, 0, 0, 0.85f), 1.5f);
+		DrawLine(CX, CY - R, CX, CY + R, FLinearColor(0, 0, 0, 0.85f), 1.5f);
+	}
+	else if (Char->bADS)
+	{
+		// Red dot / holo: no overlay, just a small reticle dot.
+		DrawPanel(CX - 3, CY - 3, 6, 6, FLinearColor(1.f, 0.15f, 0.1f, 0.95f));
+		DrawRing(FVector2D(CX, CY), 16.f, FLinearColor(1, 1, 1, 0.55f), 2.f);
 	}
 	DrawLine(CX - 22, CY, CX - 8, CY, White, 2.5f);
 	DrawLine(CX + 8, CY, CX + 22, CY, White, 2.5f);
@@ -157,6 +169,24 @@ void AGameTestHUD::DrawGameplay(float W, float H)
 		const FLinearColor Dot = (C == Char) ? FLinearColor(0.3f, 1.f, 0.3f) : FLinearColor(1.f, 0.3f, 0.3f);
 		DrawPanel(MX - 3, MY - 3, 6, 6, Dot);
 	}
+
+	// Hit-direction indicator: red arc toward shooter
+	if (Char->HitDirTimer > 0.f)
+	{
+		const float A = FMath::DegreesToRadians(Char->HitDirAngle - 90.f);
+		const FVector2D P(CX + FMath::Cos(A) * H * 0.16f, CY + FMath::Sin(A) * H * 0.16f);
+		const FLinearColor Red(1.f, 0.15f, 0.1f, FMath::Clamp(Char->HitDirTimer, 0.f, 1.f));
+		for (int32 i = -3; i <= 3; ++i)
+		{
+			const float AA = A + i * 0.10f;
+			DrawLine(CX + FMath::Cos(AA) * H * 0.145f, CY + FMath::Sin(AA) * H * 0.145f,
+				CX + FMath::Cos(AA) * H * 0.175f, CY + FMath::Sin(AA) * H * 0.175f, Red, 5.f);
+		}
+		(void)P;
+	}
+	if (Char->ProtectionTimer > 0.f)
+		DrawCenteredText(FString::Printf(TEXT("PROTECTED %.0f"), FMath::CeilToFloat(Char->ProtectionTimer)),
+			CX, H * 0.16f, FLinearColor(0.4f, 1.f, 0.6f, 0.95f), false);
 
 	// Health + ammo bottom-center
 	const float BarW = W * 0.26f;
@@ -284,4 +314,10 @@ void AGameTestHUD::DrawHUD()
 	else if (PC->ScreenState == 1) DrawSettings(W, H);
 	else if (PC->ScreenState == 3) DrawDriving(W, H);
 	else DrawGameplay(W, H);
+	// Debug screenshot button + toast (all screens)
+	DrawCircleButton(FVector2D(W * 0.5f, H * 0.055f), H * 0.038f,
+		FLinearColor(1.f, 0.85f, 0.3f, 0.95f), TEXT("CAM"));
+	if (PC->ScreenshotToastTimer > 0.f)
+		DrawCenteredText(TEXT("SCREENSHOT SAVED"), W * 0.5f, H * 0.13f,
+			FLinearColor(0.4f, 1.f, 0.6f, 0.95f), false);
 }

@@ -49,10 +49,11 @@ void AGameTestGameMode::BeginPlay()
 		FLinearColor(0.35f, 0.15f, 0.45f), FLinearColor(0.10f, 0.45f, 0.50f),
 		FLinearColor(0.45f, 0.25f, 0.10f)
 	};
+	// All bot spawns >=90m from spawn plaza
 	const FVector Spawns[7] = {
-		FVector(3500, 2500, 95), FVector(-4500, 3500, 95), FVector(6500, -4500, 95),
-		FVector(-2500, -6500, 95), FVector(1500, -8500, 95), FVector(-1500, 7500, 95),
-		FVector(8500, 6500, 95)
+		FVector(9500, 3500, 95), FVector(-9800, 4200, 95), FVector(10200, -5200, 95),
+		FVector(-4200, -9800, 95), FVector(2800, -10200, 95), FVector(-3200, 10100, 95),
+		FVector(10800, 7200, 95)
 	};
 	for (int32 i = 0; i < 7; ++i)
 	{

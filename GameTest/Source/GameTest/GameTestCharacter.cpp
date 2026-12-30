@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "DrawDebugHelpers.h"
 #include "GameFramework/DamageType.h"
+#include "GameTestPlayerController.h"
 
 static const TCHAR* CubeMesh = TEXT("/Engine/BasicShapes/Cube.Cube");
 static const TCHAR* SphereMesh = TEXT("/Engine/BasicShapes/Sphere.Sphere");
@@ -428,6 +429,20 @@ float AGameTestCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dam
 	AController* EventInstigator, AActor* DamageCauser)
 {
 	if (bDead) return 0.f;
+	if (!bIsBot)
+	{
+		// No damage in lobby/settings, and 5s invulnerable grace after Play/respawn.
+		AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetController());
+		if (ProtectionTimer > 0.f || (PC && PC->ScreenState != 2 && PC->ScreenState != 3))
+			return 0.f;
+		if (DamageCauser)
+		{
+			const FVector To = DamageCauser->GetActorLocation() - GetActorLocation();
+			const float ViewYaw = PC ? PC->GetControlRotation().Yaw : GetActorRotation().Yaw;
+			HitDirAngle = FRotator::NormalizeAxis(To.Rotation().Yaw - ViewYaw);
+			HitDirTimer = 1.4f;
+		}
+	}
 	Health = FMath::Max(0.f, Health - DamageAmount);
 	if (Health <= 0.f) Die();
 	return DamageAmount;
@@ -449,6 +464,9 @@ void AGameTestCharacter::Die()
 void AGameTestCharacter::RespawnAt(const FVector& Location)
 {
 	bDead = false;
+	ProtectionTimer = 5.f;
+	HitDirTimer = 0.f;
+	bBotEngaging = false; bBotSawPlayer = false; BotBurstLeft = 0;
 	Health = MaxHealth;
 	Ammo = 30;
 	SetActorLocation(Location + FVector(0, 0, 120), false, nullptr, ETeleportType::TeleportPhysics);
@@ -489,16 +507,27 @@ void AGameTestCharacter::AnimateBody(float DeltaTime, float Speed2D)
 
 void AGameTestCharacter::BotTick(float DeltaTime)
 {
-	// Simple trained-bot mind: roam waypoints, engage player on sight.
+	// Bots act ONLY in gameplay (not lobby/settings). Frozen otherwise.
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(
+		UGameplayStatics::GetPlayerController(this, 0));
+	if (!PC || (PC->ScreenState != 2 && PC->ScreenState != 3))
+	{
+		bBotEngaging = false; bBotSawPlayer = false;
+		AnimateBody(DeltaTime, 0.f);
+		return;
+	}
 	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	AGameTestCharacter* PlayerChar = Cast<AGameTestCharacter>(PlayerPawn);
 	const FVector MyLoc = GetActorLocation();
-	bool bEngage = false;
+	bool bCanSee = false;
 	FVector PlayerLoc = FVector::ZeroVector;
-	if (PlayerPawn && PlayerPawn != this)
+	float PlayerDist = 1e9f;
+	if (PlayerPawn && PlayerPawn != this && PlayerChar && !PlayerChar->bDead
+		&& PlayerChar->ProtectionTimer <= 0.f)
 	{
 		PlayerLoc = PlayerPawn->GetActorLocation();
-		const float Dist = FVector::Dist(MyLoc, PlayerLoc);
-		if (Dist < 6500.f)
+		PlayerDist = FVector::Dist(MyLoc, PlayerLoc);
+		if (PlayerDist < 3800.f) // engage range 38m
 		{
 			FHitResult Hit;
 			FCollisionQueryParams Params;
@@ -506,9 +535,34 @@ void AGameTestCharacter::BotTick(float DeltaTime)
 			const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, MyLoc + FVector(0, 0, 50),
 				PlayerLoc + FVector(0, 0, 40), ECC_Visibility, Params)
 				&& Hit.GetActor() != PlayerPawn;
-			bEngage = !bBlocked;
+			bCanSee = !bBlocked;
 		}
 	}
+	// Max 2 bots engaging at once.
+	bool bEngage = false;
+	if (bCanSee)
+	{
+		if (bBotEngaging) bEngage = true;
+		else
+		{
+			TArray<AActor*> All;
+			UGameplayStatics::GetAllActorsOfClass(this, AGameTestCharacter::StaticClass(), All);
+			int32 Engaging = 0;
+			for (AActor* A : All)
+			{
+				AGameTestCharacter* C = Cast<AGameTestCharacter>(A);
+				if (C && C != this && C->bIsBot && C->bBotEngaging && !C->bDead) Engaging++;
+			}
+			bEngage = Engaging < 2;
+		}
+	}
+	bBotEngaging = bEngage;
+	if (bEngage && !bBotSawPlayer)
+	{
+		BotReactionTimer = FMath::FRandRange(0.8f, 1.5f); // reaction delay
+		BotBurstLeft = 0; BotPauseTimer = 0.f; BotFireTimer = 0.f;
+	}
+	bBotSawPlayer = bEngage;
 
 	FVector MoveDir = FVector::ZeroVector;
 	float Speed = 340.f;
@@ -518,60 +572,75 @@ void AGameTestCharacter::BotTick(float DeltaTime)
 		const float Dist = ToPlayer.Size2D();
 		SetActorRotation(FRotator(0, ToPlayer.Rotation().Yaw, 0));
 		if (Dist > 1600.f) MoveDir = ToPlayer.GetSafeNormal2D();
-		else if (Dist < 700.f) MoveDir = -ToPlayer.GetSafeNormal2D();
+		else if (Dist < 900.f) MoveDir = -ToPlayer.GetSafeNormal2D();
 		else MoveDir = FVector::CrossProduct(FVector::UpVector, ToPlayer.GetSafeNormal2D())
-			* ((BotWaypointIndex % 2 == 0) ? 1.f : -1.f); // strafe
+			* ((BotWaypointIndex % 2 == 0) ? 1.f : -1.f);
 		Speed = 300.f;
+		BotReactionTimer -= DeltaTime;
+		BotPauseTimer -= DeltaTime;
 		BotFireTimer -= DeltaTime;
-		if (BotFireTimer <= 0.f)
+		if (BotReactionTimer <= 0.f && BotPauseTimer <= 0.f && BotFireTimer <= 0.f)
 		{
-			BotFireTimer = FMath::FRandRange(0.45f, 0.9f);
-			// Accuracy: most shots hit near player, some miss
-			if (FMath::FRand() < 0.55f)
+			if (BotBurstLeft <= 0) BotBurstLeft = 3; // burst of 3, then pause
+			BotBurstLeft--;
+			BotFireTimer = 0.20f;
+			if (BotBurstLeft <= 0) BotPauseTimer = FMath::FRandRange(1.3f, 2.0f);
+			// ~22% hit chance, scaling down with distance
+			const float HitChance = 0.22f * FMath::Clamp(1.25f - PlayerDist / 3800.f, 0.55f, 1.15f);
+			if (FMath::FRand() < HitChance)
 			{
-				UGameplayStatics::ApplyDamage(PlayerPawn, FMath::FRandRange(5.f, 10.f),
+				UGameplayStatics::ApplyDamage(PlayerPawn, FMath::FRandRange(3.f, 6.f),
 					nullptr, this, UDamageType::StaticClass());
 			}
 			const FVector Muzzle = MyLoc + GetActorForwardVector() * 110.f + FVector(0, 0, 18.f);
-			const FVector Impact = PlayerLoc + FVector(FMath::FRandRange(-90.f, 90.f),
-				FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(-30.f, 70.f));
+			const FVector Impact = PlayerLoc + FVector(FMath::FRandRange(-120.f, 120.f),
+				FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-30.f, 70.f));
 			DrawDebugLine(GetWorld(), Muzzle, Impact, FColor(255, 90, 60), false, 0.10f, 0, 2.5f);
 		}
 	}
 	else
 	{
 		BotThinkTimer -= DeltaTime;
-		if (BotThinkTimer <= 0.f || FVector::Dist2D(MyLoc, BotTarget) < 250.f)
+		if (BotThinkTimer <= 0.f || FVector::Dist2D(MyLoc, BotTarget) < 250.f
+			|| FVector::Dist2D(BotTarget, FVector::ZeroVector) < 4000.f)
 		{
 			BotThinkTimer = FMath::FRandRange(4.f, 8.f);
 			BotWaypointIndex++;
-			BotTarget = FVector(FMath::FRandRange(-9000.f, 9000.f),
-				FMath::FRandRange(-9000.f, 9000.f), MyLoc.Z);
+			// Roam excludes spawn plaza: targets always >=40m from center
+			for (int32 Tries = 0; Tries < 12; ++Tries)
+			{
+				BotTarget = FVector(FMath::FRandRange(-12000.f, 12000.f),
+					FMath::FRandRange(-12000.f, 12000.f), MyLoc.Z);
+				if (FVector::Dist2D(BotTarget, FVector::ZeroVector) >= 4000.f) break;
+			}
 		}
-		MoveDir = (BotTarget - MyLoc).GetSafeNormal2D();
+		// If somehow inside plaza radius, walk out first
+		if (FVector::Dist2D(MyLoc, FVector::ZeroVector) < 3500.f)
+			MoveDir = FVector(MyLoc.X, MyLoc.Y, 0.f).GetSafeNormal2D();
+		else
+			MoveDir = (BotTarget - MyLoc).GetSafeNormal2D();
 		if (!MoveDir.IsNearlyZero())
-		{
 			SetActorRotation(FRotator(0, MoveDir.Rotation().Yaw, 0));
-		}
 	}
-
 	if (!MoveDir.IsNearlyZero())
 	{
 		FVector NewLoc = MyLoc + MoveDir * Speed * DeltaTime;
-		NewLoc.Z = 95.f; // flat test ground
+		// Never enter 35m plaza radius while roaming
+		if (!bEngage && FVector::Dist2D(NewLoc, FVector::ZeroVector) < 3500.f)
+			NewLoc = MyLoc;
+		NewLoc.Z = 95.f;
 		SetActorLocation(NewLoc, true);
 		AnimateBody(DeltaTime, Speed);
 	}
-	else
-	{
-		AnimateBody(DeltaTime, 0.f);
-	}
+	else AnimateBody(DeltaTime, 0.f);
 }
 
 void AGameTestCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	ProtectionTimer = FMath::Max(0.f, ProtectionTimer - DeltaTime);
+	HitDirTimer = FMath::Max(0.f, HitDirTimer - DeltaTime);
 	if (ReloadTimer > 0.f)
 	{
 		ReloadTimer -= DeltaTime;
@@ -585,8 +654,18 @@ void AGameTestCharacter::Tick(float DeltaTime)
 			DeathTimer -= DeltaTime;
 			if (DeathTimer <= 0.f)
 			{
-				RespawnAt(FVector(FMath::FRandRange(-7000.f, 7000.f),
-					FMath::FRandRange(-7000.f, 7000.f), 0));
+				// Safe bot respawn: >=90m from player, outside plaza
+				APawn* PP = UGameplayStatics::GetPlayerPawn(this, 0);
+				FVector Spot(11000.f, 11000.f, 0.f);
+				for (int32 Tries = 0; Tries < 20; ++Tries)
+				{
+					FVector Cand(FMath::FRandRange(-13000.f, 13000.f),
+						FMath::FRandRange(-13000.f, 13000.f), 0.f);
+					if (FVector::Dist2D(Cand, FVector::ZeroVector) < 4000.f) continue;
+					if (PP && FVector::Dist2D(Cand, PP->GetActorLocation()) < 9000.f) continue;
+					Spot = Cand; break;
+				}
+				RespawnAt(Spot);
 			}
 		}
 		return;

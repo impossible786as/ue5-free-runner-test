@@ -57,6 +57,10 @@ public:
 	int32 Ammo = 30;
 	int32 WeaponIndex = 0; // 0 SHIKARI-X4, 1 TOOFAN-47, 2 BAAZ-98
 	float ReloadTimer = 0.f;
+	float ProtectionTimer = 0.f; // invulnerable grace after Play/respawn
+	float HitDirTimer = 0.f;
+	float HitDirAngle = 0.f; // degrees relative to view, 0 = ahead
+	bool bBotEngaging = false;
 
 private:
 	UStaticMeshComponent* AddPart(const FName& Name, const TCHAR* MeshPath,
@@ -76,5 +80,9 @@ private:
 	FVector BotTarget = FVector::ZeroVector;
 	float BotThinkTimer = 0.f;
 	float BotFireTimer = 0.f;
+	float BotReactionTimer = 0.f;
+	float BotPauseTimer = 0.f;
+	int32 BotBurstLeft = 0;
+	bool bBotSawPlayer = false;
 	int32 BotWaypointIndex = 0;
 };

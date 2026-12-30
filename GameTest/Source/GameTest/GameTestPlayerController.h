@@ -30,6 +30,9 @@ public:
 
 	// Screen state: 0 lobby, 1 settings/controls, 2 gameplay, 3 driving
 	int32 ScreenState = 0;
+	int32 SettingsReturnState = 0; // screen to return to after settings
+	float ScreenshotToastTimer = 0.f;
+	FString ScreenshotPath;
 	bool bInventoryOpen = false;
 	FString LobbySection; // last tapped lobby section, shown by HUD
 
@@ -58,6 +61,7 @@ private:
 	void HandleTouch(int32 Finger, const FVector2D& Pos, bool bPressed, bool bReleased, float W, float H);
 	void OnButtonPressed(const FString& Id);
 	void StartGame();
+	void RequestDebugScreenshot();
 	void EnterVehicle(AGameTestVehicle* Veh);
 	void ExitVehicle();
 	void UpdateNearVehicle();

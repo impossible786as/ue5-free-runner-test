@@ -13,6 +13,7 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	void DrawRing(const FVector2D& Center, float Radius, const FLinearColor& Color, float Thickness);
 	void DrawCircleButton(const FVector2D& Center, float Radius, const FLinearColor& Color, const FString& Label);
 	void DrawPanel(float X, float Y, float W, float H, const FLinearColor& Color);
 	void DrawCenteredText(const FString& Text, float X, float Y, const FLinearColor& Color, bool bLarge);

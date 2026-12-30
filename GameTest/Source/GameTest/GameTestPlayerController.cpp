@@ -7,6 +7,10 @@
 #include "Engine/Engine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Camera/PlayerCameraManager.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
+#include "Misc/DateTime.h"
+#include "HAL/FileManager.h"
 
 static const TCHAR* LayoutSection = TEXT("GameTestControls");
 
@@ -14,26 +18,26 @@ AGameTestPlayerController::AGameTestPlayerController()
 {
 	bShowMouseCursor = false;
 	ResetLayout();
-	VehicleButtons.Add({ TEXT("LEFT"), TEXT("<"), FVector2D(0.08f, 0.80f), 0.085f, FLinearColor(1,1,1,0.95f) });
-	VehicleButtons.Add({ TEXT("RIGHT"), TEXT(">"), FVector2D(0.22f, 0.80f), 0.085f, FLinearColor(1,1,1,0.95f) });
-	VehicleButtons.Add({ TEXT("HORN"), TEXT("HORN"), FVector2D(0.15f, 0.60f), 0.065f, FLinearColor(1.f,0.85f,0.3f,0.95f) });
-	VehicleButtons.Add({ TEXT("BRAKE"), TEXT("BRAKE"), FVector2D(0.74f, 0.84f), 0.085f, FLinearColor(1.f,0.35f,0.2f,0.95f) });
-	VehicleButtons.Add({ TEXT("REV"), TEXT("REV"), FVector2D(0.86f, 0.84f), 0.075f, FLinearColor(0.4f,0.9f,1.f,0.95f) });
-	VehicleButtons.Add({ TEXT("GAS"), TEXT("GAS"), FVector2D(0.94f, 0.62f), 0.095f, FLinearColor(0.3f,1.f,0.4f,0.95f) });
-	VehicleButtons.Add({ TEXT("EXIT"), TEXT("EXIT"), FVector2D(0.94f, 0.16f), 0.065f, FLinearColor(1,1,1,0.95f) });
+	VehicleButtons.Add({ TEXT("LEFT"), TEXT("<"), FVector2D(0.08f, 0.80f), 0.068f, FLinearColor(1,1,1,0.95f) });
+	VehicleButtons.Add({ TEXT("RIGHT"), TEXT(">"), FVector2D(0.22f, 0.80f), 0.068f, FLinearColor(1,1,1,0.95f) });
+	VehicleButtons.Add({ TEXT("HORN"), TEXT("HORN"), FVector2D(0.15f, 0.60f), 0.052f, FLinearColor(1.f,0.85f,0.3f,0.95f) });
+	VehicleButtons.Add({ TEXT("BRAKE"), TEXT("BRAKE"), FVector2D(0.74f, 0.84f), 0.068f, FLinearColor(1.f,0.35f,0.2f,0.95f) });
+	VehicleButtons.Add({ TEXT("REV"), TEXT("REV"), FVector2D(0.86f, 0.84f), 0.060f, FLinearColor(0.4f,0.9f,1.f,0.95f) });
+	VehicleButtons.Add({ TEXT("GAS"), TEXT("GAS"), FVector2D(0.94f, 0.62f), 0.076f, FLinearColor(0.3f,1.f,0.4f,0.95f) });
+	VehicleButtons.Add({ TEXT("EXIT"), TEXT("EXIT"), FVector2D(0.94f, 0.16f), 0.052f, FLinearColor(1,1,1,0.95f) });
 }
 
 void AGameTestPlayerController::ResetLayout()
 {
 	Buttons.Reset();
-	Buttons.Add({ TEXT("FIRE"), TEXT("FIRE"), FVector2D(0.88f, 0.72f), 0.105f, FLinearColor(1.f, 0.35f, 0.2f, 0.95f) });
-	Buttons.Add({ TEXT("SCOPE"), TEXT("SCOPE"), FVector2D(0.88f, 0.46f), 0.075f, FLinearColor(0.4f, 0.9f, 1.f, 0.95f) });
-	Buttons.Add({ TEXT("JUMP"), TEXT("JUMP"), FVector2D(0.75f, 0.86f), 0.080f, FLinearColor(0.3f, 0.8f, 1.f, 0.95f) });
-	Buttons.Add({ TEXT("CROUCH"), TEXT("CROUCH"), FVector2D(0.63f, 0.86f), 0.070f, FLinearColor(0.6f, 1.f, 0.6f, 0.95f) });
-	Buttons.Add({ TEXT("PRONE"), TEXT("PRONE"), FVector2D(0.52f, 0.86f), 0.070f, FLinearColor(1.f, 0.85f, 0.4f, 0.95f) });
-	Buttons.Add({ TEXT("BACKPACK"), TEXT("BAG"), FVector2D(0.94f, 0.16f), 0.065f, FLinearColor(1.f, 1.f, 1.f, 0.95f) });
+	Buttons.Add({ TEXT("FIRE"), TEXT("FIRE"), FVector2D(0.88f, 0.72f), 0.085f, FLinearColor(1.f, 0.35f, 0.2f, 0.95f) });
+	Buttons.Add({ TEXT("SCOPE"), TEXT("SCOPE"), FVector2D(0.88f, 0.46f), 0.060f, FLinearColor(0.4f, 0.9f, 1.f, 0.95f) });
+	Buttons.Add({ TEXT("JUMP"), TEXT("JUMP"), FVector2D(0.75f, 0.86f), 0.064f, FLinearColor(0.3f, 0.8f, 1.f, 0.95f) });
+	Buttons.Add({ TEXT("CROUCH"), TEXT("CROUCH"), FVector2D(0.63f, 0.86f), 0.056f, FLinearColor(0.6f, 1.f, 0.6f, 0.95f) });
+	Buttons.Add({ TEXT("PRONE"), TEXT("PRONE"), FVector2D(0.52f, 0.86f), 0.056f, FLinearColor(1.f, 0.85f, 0.4f, 0.95f) });
+	Buttons.Add({ TEXT("BACKPACK"), TEXT("BAG"), FVector2D(0.94f, 0.16f), 0.052f, FLinearColor(1.f, 1.f, 1.f, 0.95f) });
 	JoystickPos = FVector2D(0.14f, 0.78f);
-	JoystickRadius = 0.16f;
+	JoystickRadius = 0.125f;
 }
 
 FControlButton* AGameTestPlayerController::FindButton(const FString& Id)
@@ -90,7 +94,23 @@ void AGameTestPlayerController::StartGame()
 {
 	ScreenState = 2;
 	bInventoryOpen = false;
+	if (AGameTestCharacter* Char = Cast<AGameTestCharacter>(GetPawn()))
+		Char->ProtectionTimer = 5.f; // 5s grace after Play
 	SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+}
+
+void AGameTestPlayerController::RequestDebugScreenshot()
+{
+	// Evidence capture: saved under app Saved/Screenshots (Android external
+	// files dir, visible in file manager / gallery scanners).
+	const FString Dir = FPaths::ConvertRelativePathToFull(
+		FPaths::ProjectSavedDir() / TEXT("Screenshots"));
+	IFileManager::Get().MakeDirectory(*Dir, true);
+	ScreenshotPath = Dir / FString::Printf(TEXT("GameTest_%s.png"),
+		*FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+	FScreenshotRequest::RequestScreenshot(ScreenshotPath, false, false);
+	ScreenshotToastTimer = 3.5f;
+	UE_LOG(LogTemp, Log, TEXT("SCREENSHOT_SAVED %s"), *ScreenshotPath);
 }
 
 void AGameTestPlayerController::UpdateNearVehicle()
@@ -169,6 +189,12 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 	bool bPressed, bool bReleased, float W, float H)
 {
 	const FVector2D N(Pos.X / W, Pos.Y / H); // normalized
+	// Debug screenshot button (all screens, top-center)
+	if (bPressed && FVector2D::Distance(Pos, FVector2D(W * 0.5f, H * 0.055f)) < H * 0.045f)
+	{
+		RequestDebugScreenshot();
+		return;
+	}
 
 	if (ScreenState == 0) // Lobby
 	{
@@ -176,6 +202,7 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 		// Settings gear top-right
 		if (FVector2D::Distance(Pos, FVector2D(W * 0.94f, H * 0.10f)) < H * 0.075f)
 		{
+			SettingsReturnState = 0;
 			ScreenState = 1;
 			return;
 		}
@@ -206,7 +233,7 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 			if (InRect(Pos, W * 0.72f, H * 0.88f, W * 0.12f, H * 0.09f))
 			{
 				SaveLayout();
-				ScreenState = 0;
+				ScreenState = SettingsReturnState;
 				return;
 			}
 			if (InRect(Pos, W * 0.56f, H * 0.88f, W * 0.12f, H * 0.09f))
@@ -217,7 +244,7 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 			if (InRect(Pos, W * 0.04f, H * 0.04f, W * 0.10f, H * 0.09f))
 			{
 				LoadLayout(); // discard unsaved drags
-				ScreenState = 0;
+				ScreenState = SettingsReturnState;
 				return;
 			}
 			// Pick a control to drag
@@ -305,7 +332,10 @@ void AGameTestPlayerController::HandleTouch(int32 Finger, const FVector2D& Pos,
 		// Settings gear (small, top-right corner above backpack zone edge)
 		if (FVector2D::Distance(Pos, FVector2D(W * 0.975f, H * 0.05f)) < H * 0.05f)
 		{
+			SettingsReturnState = 2;
 			ScreenState = 1;
+			MoveFinger = -1; FireFinger = -1; LookFinger = -1;
+			bJoystickActive = false;
 			return;
 		}
 		if (bInventoryOpen)
@@ -453,6 +483,7 @@ void AGameTestPlayerController::PlayerTick(float DeltaTime)
 	}
 
 	HornFlashTimer = FMath::Max(0.f, HornFlashTimer - DeltaTime);
+	ScreenshotToastTimer = FMath::Max(0.f, ScreenshotToastTimer - DeltaTime);
 	if (ScreenState == 3 && DrivingVehicle)
 	{
 		DrivingVehicle->ThrottleInput =
@@ -483,7 +514,24 @@ void AGameTestPlayerController::PlayerTick(float DeltaTime)
 		if (RespawnTimer > 3.f)
 		{
 			RespawnTimer = 0.f;
-			Char->RespawnAt(FVector::ZeroVector);
+			// Safe respawn: candidate farthest from any bot (+5s protection in RespawnAt)
+			const FVector Cands[5] = { FVector::ZeroVector, FVector(1800,1800,0),
+				FVector(-1800,1800,0), FVector(1800,-1800,0), FVector(-1800,-1800,0) };
+			TArray<AActor*> All;
+			UGameplayStatics::GetAllActorsOfClass(this, AGameTestCharacter::StaticClass(), All);
+			FVector Best = FVector::ZeroVector; float BestScore = -1.f;
+			for (const FVector& Cand : Cands)
+			{
+				float MinD = 1e9f;
+				for (AActor* A : All)
+				{
+					AGameTestCharacter* C = Cast<AGameTestCharacter>(A);
+					if (C && C->bIsBot && !C->bDead)
+						MinD = FMath::Min(MinD, (float)FVector::Dist2D(Cand, C->GetActorLocation()));
+				}
+				if (MinD > BestScore) { BestScore = MinD; Best = Cand; }
+			}
+			Char->RespawnAt(Best);
 		}
 		return;
 	}
