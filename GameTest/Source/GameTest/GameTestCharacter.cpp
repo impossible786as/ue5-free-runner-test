@@ -12,6 +12,7 @@
 #include "DrawDebugHelpers.h"
 #include "GameFramework/DamageType.h"
 #include "GameTestPlayerController.h"
+#include "UObject/ConstructorHelpers.h"
 
 static const TCHAR* CubeMesh = TEXT("/Engine/BasicShapes/Cube.Cube");
 static const TCHAR* SphereMesh = TEXT("/Engine/BasicShapes/Sphere.Sphere");
@@ -24,10 +25,10 @@ AGameTestCharacter::AGameTestCharacter()
 	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
 
 	bUseControllerRotationPitch = false;
-	bUseControllerRotationYaw = false;
+	bUseControllerRotationYaw = true;
 	bUseControllerRotationRoll = false;
 
-	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
 	GetCharacterMovement()->MaxWalkSpeed = 600.f;
 	GetCharacterMovement()->JumpZVelocity = 700.f;
@@ -46,6 +47,12 @@ AGameTestCharacter::AGameTestCharacter()
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 	FollowCamera->SetFieldOfView(80.f);
+
+	// Hard references so BasicShapes cook into the standalone APK.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeRef(CubeMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereRef(SphereMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderRef(CylinderMesh);
+	(void)CubeRef; (void)SphereRef; (void)CylinderRef;
 
 	BodyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BodyRoot"));
 	BodyRoot->SetupAttachment(GetCapsuleComponent());
@@ -70,12 +77,12 @@ AGameTestCharacter::AGameTestCharacter()
 	AddPart(TEXT("Hair"), SphereMesh, FVector(-3, 0, 101), FRotator::ZeroRotator, FVector(0.24f, 0.22f, 0.22f), Hair);
 	AddPart(TEXT("Neck"), CylinderMesh, FVector(0, 0, 74), FRotator::ZeroRotator, FVector(0.11f, 0.11f, 0.14f), Skin);
 	// Arms: upper + forearm + hands (animated)
-	AddPart(TEXT("ArmL"), CylinderMesh, FVector(0, -36, 38), FRotator(0, 0, 8.f), FVector(0.11f, 0.11f, 0.52f), Skin);
-	AddPart(TEXT("ArmR"), CylinderMesh, FVector(6, 36, 38), FRotator(0, 0, -8.f), FVector(0.11f, 0.11f, 0.52f), Skin);
-	AddPart(TEXT("ForeL"), CylinderMesh, FVector(10, -34, 6), FRotator(35.f, 0, 0), FVector(0.09f, 0.09f, 0.42f), Skin);
-	AddPart(TEXT("ForeR"), CylinderMesh, FVector(16, 34, 10), FRotator(55.f, 0, 0), FVector(0.09f, 0.09f, 0.42f), Skin);
-	AddPart(TEXT("HandL"), SphereMesh, FVector(24, -30, -6), FRotator::ZeroRotator, FVector(0.10f, 0.09f, 0.12f), Skin);
-	AddPart(TEXT("HandR"), SphereMesh, FVector(30, 32, 2), FRotator::ZeroRotator, FVector(0.10f, 0.09f, 0.12f), Skin);
+	AddPart(TEXT("ArmL"), CylinderMesh, FVector(14, -20, 48), FRotator(38.f, 0, -24.f), FVector(0.11f, 0.11f, 0.54f), Skin);
+	AddPart(TEXT("ArmR"), CylinderMesh, FVector(4, 33, 41), FRotator(12.f, 0, -8.f), FVector(0.11f, 0.11f, 0.51f), Skin);
+	AddPart(TEXT("ForeL"), CylinderMesh, FVector(47, 9, 17), FRotator(58.f, -42.f, 0), FVector(0.09f, 0.09f, 0.55f), Skin);
+	AddPart(TEXT("ForeR"), CylinderMesh, FVector(17, 31, 9), FRotator(55.f, 0, 0), FVector(0.09f, 0.09f, 0.30f), Skin);
+	AddPart(TEXT("HandL"), SphereMesh, FVector(66, 26, 6), FRotator::ZeroRotator, FVector(0.10f, 0.09f, 0.12f), Skin);
+	AddPart(TEXT("HandR"), SphereMesh, FVector(26, 26, 2), FRotator::ZeroRotator, FVector(0.10f, 0.09f, 0.12f), Skin);
 	// Shorts, thighs, shins, shoes (animated legs)
 	AddPart(TEXT("Shorts"), CubeMesh, FVector(0, 0, -10), FRotator::ZeroRotator, FVector(0.34f, 0.46f, 0.36f), Shorts);
 	AddPart(TEXT("LegL"), CylinderMesh, FVector(0, -13, -46), FRotator::ZeroRotator, FVector(0.15f, 0.15f, 0.52f), Skin);
@@ -136,10 +143,10 @@ AGameTestCharacter::AGameTestCharacter()
 	AddPart(TEXT("PecL"), SphereMesh, FVector(15, -13, 56), FRotator::ZeroRotator, FVector(0.10f, 0.20f, 0.22f), Baniyan);
 	AddPart(TEXT("PecR"), SphereMesh, FVector(15, 13, 56), FRotator::ZeroRotator, FVector(0.10f, 0.20f, 0.22f), Baniyan);
 	// Elbows, wrists, finger blocks
-	AddPart(TEXT("ElbowL"), SphereMesh, FVector(2, -36, 14), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.10f), Skin);
+	AddPart(TEXT("ElbowL"), SphereMesh, FVector(28, -8, 28), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.10f), Skin);
 	AddPart(TEXT("ElbowR"), SphereMesh, FVector(8, 36, 16), FRotator::ZeroRotator, FVector(0.10f,0.10f,0.10f), Skin);
-	AddPart(TEXT("FingersL"), CubeMesh, FVector(30, -29, -9), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
-	AddPart(TEXT("FingersR"), CubeMesh, FVector(36, 31, 0), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
+	AddPart(TEXT("FingersL"), CubeMesh, FVector(70, 26, 2), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
+	AddPart(TEXT("FingersR"), CubeMesh, FVector(30, 26, -1), FRotator(20.f,0,0), FVector(0.16f,0.08f,0.05f), Skin);
 	// Shorts waistband, pockets, leg hems; knees, calves, ankles, shoe soles/toes/stripes
 	AddPart(TEXT("Waistband"), CubeMesh, FVector(0, 0, 6), FRotator::ZeroRotator, FVector(0.36f,0.48f,0.09f), Dark);
 	AddPart(TEXT("PocketL"), CubeMesh, FVector(16, -17, -8), FRotator::ZeroRotator, FVector(0.04f,0.14f,0.18f), FLinearColor(0.14f,0.14f,0.17f));
@@ -291,6 +298,26 @@ void AGameTestCharacter::BuildFemaleLook()
 		FVector(0.14f, 0.14f, 0.12f), Shalwar);
 	AddRuntime(TEXT("HairLong"), CubeMesh, FVector(-13, 0, 62), FRotator::ZeroRotator,
 		FVector(0.08f, 0.24f, 0.62f), FLinearColor(0.03f,0.03f,0.03f));
+	// Lobby pose: arms relaxed at sides, not holding the hidden gun.
+	auto SetPartTransform = [this](const FName& Name, const FVector& Loc, const FRotator& Rot)
+	{
+		if (UStaticMeshComponent** Part = Parts.Find(Name))
+		{
+			(*Part)->SetRelativeLocation(Loc);
+			(*Part)->SetRelativeRotation(Rot);
+		}
+	};
+	SetPartTransform(TEXT("ArmL"), FVector(0, -36, 38), FRotator(0, 0, 8.f));
+	SetPartTransform(TEXT("ArmR"), FVector(0, 36, 38), FRotator(0, 0, -8.f));
+	SetPartTransform(TEXT("ForeL"), FVector(6, -34, 6), FRotator(18.f, 0, 0));
+	SetPartTransform(TEXT("ForeR"), FVector(6, 34, 6), FRotator(18.f, 0, 0));
+	SetPartTransform(TEXT("HandL"), FVector(14, -32, -12), FRotator::ZeroRotator);
+	SetPartTransform(TEXT("HandR"), FVector(14, 32, -12), FRotator::ZeroRotator);
+	SetPartTransform(TEXT("ElbowL"), FVector(0, -36, 14), FRotator::ZeroRotator);
+	SetPartTransform(TEXT("FingersL"), FVector(18, -32, -16), FRotator(20.f, 0, 0));
+	SetPartTransform(TEXT("FingersR"), FVector(18, 32, -16), FRotator(20.f, 0, 0));
+	SetPartTransform(TEXT("SleeveL"), FVector(0, -36, 42), FRotator(0, 0, 8.f));
+	SetPartTransform(TEXT("SleeveR"), FVector(0, 36, 42), FRotator(0, 0, -8.f));
 	// Hide gun for lobby female character
 	for (auto& Pair : Parts)
 	{
@@ -310,15 +337,17 @@ void AGameTestCharacter::SetStance(int32 NewStance)
 	}
 	else if (Stance == 1)
 	{
-		BodyRoot->SetRelativeLocation(FVector(0, 0, -34));
-		BodyRoot->SetRelativeRotation(FRotator(12.f, 0, 0));
-		GetCapsuleComponent()->SetCapsuleHalfHeight(62.f);
+		// Fixed capsule for the simple test: changing half-height re-seats the
+		// capsule and double-drops the body into the floor.
+		BodyRoot->SetRelativeLocation(FVector(0, 0, -12));
+		BodyRoot->SetRelativeRotation(FRotator(-14.f, 0, 0));
+		GetCapsuleComponent()->SetCapsuleHalfHeight(88.f);
 	}
 	else
 	{
-		BodyRoot->SetRelativeLocation(FVector(0, 0, -58));
-		BodyRoot->SetRelativeRotation(FRotator(72.f, 0, 0));
-		GetCapsuleComponent()->SetCapsuleHalfHeight(40.f);
+		BodyRoot->SetRelativeLocation(FVector(0, 0, -68));
+		BodyRoot->SetRelativeRotation(FRotator(-72.f, 0, 0));
+		GetCapsuleComponent()->SetCapsuleHalfHeight(88.f);
 	}
 }
 
@@ -357,7 +386,8 @@ void AGameTestCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 void AGameTestCharacter::MoveForward(float Value)
 {
-	if (Controller && Value != 0.f && !bDead)
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(Controller);
+	if (Controller && Value != 0.f && !bDead && (!PC || PC->ScreenState == 2))
 	{
 		const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
 		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
@@ -366,7 +396,8 @@ void AGameTestCharacter::MoveForward(float Value)
 
 void AGameTestCharacter::MoveRight(float Value)
 {
-	if (Controller && Value != 0.f && !bDead)
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(Controller);
+	if (Controller && Value != 0.f && !bDead && (!PC || PC->ScreenState == 2))
 	{
 		const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
 		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
@@ -375,11 +406,20 @@ void AGameTestCharacter::MoveRight(float Value)
 
 void AGameTestCharacter::Turn(float Value) { AddControllerYawInput(Value); }
 void AGameTestCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
-void AGameTestCharacter::StartJump() { if (!bDead && Stance == 0) Jump(); }
+void AGameTestCharacter::StartJump()
+{
+	AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetController());
+	if (!bDead && Stance == 0 && (!PC || PC->ScreenState == 2)) Jump();
+}
 
 void AGameTestCharacter::Fire()
 {
 	if (bDead || ReloadTimer > 0.f) return;
+	if (!bIsBot)
+	{
+		AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetController());
+		if (PC && PC->ScreenState != 2) return;
+	}
 	if (Ammo <= 0)
 	{
 		ReloadTimer = 1.6f;
@@ -431,6 +471,7 @@ float AGameTestCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dam
 	if (bDead) return 0.f;
 	if (!bIsBot)
 	{
+		if (!GetController()) return 0.f; // lobby dummy is never a combat target
 		// No damage in lobby/settings, and 5s invulnerable grace after Play/respawn.
 		AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetController());
 		if (ProtectionTimer > 0.f || (PC && PC->ScreenState != 2 && PC->ScreenState != 3))
@@ -451,6 +492,7 @@ float AGameTestCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dam
 void AGameTestCharacter::Die()
 {
 	bDead = true;
+	bADS = false;
 	DeathTimer = 4.f;
 	GetCharacterMovement()->SetMovementMode(MOVE_None);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -464,11 +506,14 @@ void AGameTestCharacter::Die()
 void AGameTestCharacter::RespawnAt(const FVector& Location)
 {
 	bDead = false;
+	bADS = false;
+	ReloadTimer = 0.f;
 	ProtectionTimer = 5.f;
 	HitDirTimer = 0.f;
 	bBotEngaging = false; bBotSawPlayer = false; BotBurstLeft = 0;
 	Health = MaxHealth;
 	Ammo = 30;
+	GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	SetActorLocation(Location + FVector(0, 0, 120), false, nullptr, ETeleportType::TeleportPhysics);
 	SetStance(0);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -479,7 +524,8 @@ void AGameTestCharacter::AnimateBody(float DeltaTime, float Speed2D)
 {
 	const float Target = FMath::Clamp(Speed2D / 600.f, 0.f, 1.3f);
 	AnimPhase += DeltaTime * (4.f + Target * 7.f) * (Speed2D > 30.f ? 1.f : 0.f);
-	const float Swing = FMath::Sin(AnimPhase) * 38.f * Target;
+	const float StanceSwingScale = (Stance == 2) ? 0.08f : ((Stance == 1) ? 0.45f : 1.f);
+	const float Swing = FMath::Sin(AnimPhase) * 38.f * Target * StanceSwingScale;
 	auto SetRot = [this](const FName& Name, const FRotator& Rot)
 	{
 		if (UStaticMeshComponent** P = Parts.Find(Name)) (*P)->SetRelativeRotation(Rot);
@@ -490,8 +536,9 @@ void AGameTestCharacter::AnimateBody(float DeltaTime, float Speed2D)
 	SetRot(TEXT("ShinR"), FRotator(FMath::Max(0.f, Swing) * 0.7f, 0, 0));
 	SetRot(TEXT("ShoeL"), FRotator(Swing * 0.8f, 0, 0));
 	SetRot(TEXT("ShoeR"), FRotator(-Swing * 0.8f, 0, 0));
-	// Left arm swings, right arm holds gun steady
-	SetRot(TEXT("ArmL"), FRotator(-Swing * 0.8f, 0, 8.f));
+	// Both hands stay on the gun: support arm does not swing.
+	SetRot(TEXT("ArmL"), FRotator(38.f, 0, -24.f));
+	SetRot(TEXT("ForeL"), FRotator(58.f, -42.f, 0));
 	if (BodyRoot && Stance == 0 && !bDead)
 	{
 		// Idle breathing when still; bob + forward lean while running.
@@ -499,9 +546,8 @@ void AGameTestCharacter::AnimateBody(float DeltaTime, float Speed2D)
 		const float Breathe = (Speed2D <= 30.f) ? FMath::Sin(Time * 1.8f) * 1.2f : 0.f;
 		const float Bob = FMath::Abs(FMath::Sin(AnimPhase)) * 4.f * Target + Breathe;
 		BodyRoot->SetRelativeLocation(FVector(0, 0, Bob));
-		BodyRoot->SetRelativeRotation(FRotator(Target * 7.f, FMath::Sin(AnimPhase) * 3.f * Target, 0.f));
+		BodyRoot->SetRelativeRotation(FRotator(-Target * 7.f, FMath::Sin(AnimPhase) * 3.f * Target, 0.f));
 		SetRot(TEXT("Head"), FRotator(FMath::Sin(AnimPhase * 2.f) * 2.f * Target, 0, 0));
-		SetRot(TEXT("ForeL"), FRotator(35.f - Swing * 0.5f, 0, 0));
 	}
 }
 
@@ -628,8 +674,11 @@ void AGameTestCharacter::BotTick(float DeltaTime)
 		// Never enter 35m plaza radius while roaming
 		if (!bEngage && FVector::Dist2D(NewLoc, FVector::ZeroVector) < 3500.f)
 			NewLoc = MyLoc;
-		NewLoc.Z = 95.f;
+		NewLoc.Z = 88.f;
+		const FVector BeforeLoc = GetActorLocation();
 		SetActorLocation(NewLoc, true);
+		if (!bEngage && FVector::Dist2D(GetActorLocation(), BeforeLoc) < Speed * DeltaTime * 0.2f)
+			BotThinkTimer = 0.f; // blocked by a house: pick a new roam target
 		AnimateBody(DeltaTime, Speed);
 	}
 	else AnimateBody(DeltaTime, 0.f);
@@ -639,7 +688,11 @@ void AGameTestCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	ProtectionTimer = FMath::Max(0.f, ProtectionTimer - DeltaTime);
+	{
+		AGameTestPlayerController* PC = Cast<AGameTestPlayerController>(GetController());
+		if (bIsBot || !PC || PC->ScreenState == 2 || PC->ScreenState == 3)
+			ProtectionTimer = FMath::Max(0.f, ProtectionTimer - DeltaTime);
+	}
 	HitDirTimer = FMath::Max(0.f, HitDirTimer - DeltaTime);
 	if (ReloadTimer > 0.f)
 	{

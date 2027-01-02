@@ -25,6 +25,7 @@ void AGameTestGameMode::BeginPlay()
 		Female->bIsBot = false;
 		Female->BuildFemaleLook();
 		Female->SetActorTickEnabled(false);
+		Female->SetActorEnableCollision(false);
 	}
 
 	// Drivable vehicles near spawn (approved designs)

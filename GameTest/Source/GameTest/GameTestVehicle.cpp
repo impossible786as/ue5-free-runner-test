@@ -252,7 +252,7 @@ void AGameTestVehicle::SetupVehicle(int32 InType)
 	else if (VehicleType == 1)
 	{
 		VehicleName = TEXT("SATTAR-70");
-		Hull->InitBoxExtent(FVector(95.f, 30.f, 55.f));
+		Hull->InitBoxExtent(FVector(95.f, 30.f, 33.f));
 		BuildBike();
 	}
 	else { VehicleName = TEXT("RAJA-800"); BuildHatchback(); }

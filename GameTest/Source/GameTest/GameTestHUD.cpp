@@ -62,7 +62,7 @@ void AGameTestHUD::DrawLobby(float W, float H)
 
 	DrawCenteredText(TEXT("REGISTAN ROYALE"), W * 0.5f, H * 0.07f,
 		FLinearColor(1.f, 0.82f, 0.35f), true);
-	DrawCenteredText(TEXT("v1.3"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
+	DrawCenteredText(TEXT("v1.4"), W * 0.5f, H * 0.125f, FLinearColor(1, 1, 1, 0.8f), false);
 
 	// Settings gear top-right
 	DrawCircleButton(FVector2D(W * 0.94f, H * 0.10f), H * 0.055f,
@@ -162,7 +162,7 @@ void AGameTestHUD::DrawGameplay(float W, float H)
 	for (AActor* A : AllChars)
 	{
 		AGameTestCharacter* C = Cast<AGameTestCharacter>(A);
-		if (!C || C->bDead) continue;
+		if (!C || C->bDead || (C != Char && !C->bIsBot)) continue;
 		const FVector Rel = C->GetActorLocation() - Char->GetActorLocation();
 		const float MX = W * 0.02f + MapSize * 0.5f + FMath::Clamp(Rel.Y / 12000.f, -0.5f, 0.5f) * MapSize;
 		const float MY = H * 0.03f + MapSize * 0.5f - FMath::Clamp(Rel.X / 12000.f, -0.5f, 0.5f) * MapSize;
@@ -295,6 +295,18 @@ void AGameTestHUD::DrawDriving(float W, float H)
 				FLinearColor(1.f, 0.85f, 0.3f), true);
 		}
 		DrawCircleButton(FVector2D(B.Pos.X * W, B.Pos.Y * H), B.Radius * H, C, B.Label);
+	}
+	// Health stays visible while driving; bots can still damage the player.
+	if (AGameTestCharacter* Char = Cast<AGameTestCharacter>(PC->GetPawn()))
+	{
+		const float BarW = W * 0.26f;
+		DrawPanel(W * 0.37f, H * 0.93f, BarW, H * 0.025f, FLinearColor(0, 0, 0, 0.6f));
+		const float HPFrac = FMath::Clamp(Char->Health / Char->MaxHealth, 0.f, 1.f);
+		DrawPanel(W * 0.37f, H * 0.93f, BarW * HPFrac, H * 0.025f,
+			HPFrac > 0.35f ? FLinearColor(0.25f, 0.9f, 0.35f, 0.95f) : FLinearColor(0.95f, 0.25f, 0.2f, 0.95f));
+		if (Char->ProtectionTimer > 0.f)
+			DrawCenteredText(FString::Printf(TEXT("PROTECTED %.0f"), FMath::CeilToFloat(Char->ProtectionTimer)),
+				W * 0.5f, H * 0.16f, FLinearColor(0.4f, 1.f, 0.6f, 0.95f), false);
 	}
 	// Steering wheel visual between steer buttons, tilts with input
 	const float Tilt = Veh->SteerInput * 0.5f;

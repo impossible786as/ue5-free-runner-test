@@ -8,6 +8,10 @@ permissions:
   packages: read
   actions: write
 
+concurrency:
+  group: unreal-apk
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,6 +21,13 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Preflight simple test map
+        run: |
+          set -euo pipefail
+          python3 -B tools/create_level.py --mode replace --selftest | tee /tmp/map-selftest.log
+          grep -q "HOUSES=44 HOSPITAL=1 ROADS=5" /tmp/map-selftest.log
+          grep -q "SELFTEST: ALL PASS" /tmp/map-selftest.log
 
       - name: Free disk space (keep Android SDK 36 + NDK 27)
         run: |
@@ -93,6 +104,7 @@ jobs:
           echo "=== df after cache prune ==="; df -h /
 
       - name: Create map and package Android APK
+        id: package
         timeout-minutes: 340
         run: |
           set +e
@@ -136,18 +148,18 @@ jobs:
               timeout 900 $UE/Engine/Binaries/Linux/UnrealEditor-Cmd /work/GameTest/GameTest.uproject \
                 -ExecutePythonScript=/work/tools/create_level.py \
                 -unattended -nopause -nosplash -stdout -FullStdOutLogOutput -nullrhi 2>&1 | tee /work/editor.log | tail -60
-              echo "EDITOR_EXIT=${PIPESTATUS[0]}"
+              EDITOR_CODE=${PIPESTATUS[0]}
+              echo "EDITOR_EXIT=$EDITOR_CODE"
               ls -la /work/GameTest/Content/Maps/ || true
-              if [ ! -f /work/GameTest/Content/Maps/TestMap.umap ]; then
+              if [ $EDITOR_CODE -ne 0 ]; then echo "EDITOR_FAILED"; exit $EDITOR_CODE; fi
+              grep -q "CREATE_LEVEL_JAN1_SIMPLE_START mode=replace" /work/editor.log || { echo "MAP_START_MARKER_MISSING"; exit 1; }
+              grep -q "HOUSES=44 HOSPITAL=1 ROADS=5" /work/editor.log || { echo "MAP_COUNTS_MISSING"; exit 1; }
+              grep -q "CREATE_LEVEL_JAN1_SIMPLE_DONE" /work/editor.log || { echo "MAP_DONE_MARKER_MISSING"; exit 1; }
+              grep -q "save: True" /work/editor.log || { echo "MAP_SAVE_FAILED"; exit 1; }
+              if grep -Eq "TEXTURE_FAIL|MAT_TEX_FAIL|SKY_DOME_FAIL" /work/editor.log; then echo "MAP_ASSET_FAIL"; exit 1; fi
+              if [ ! -s /work/GameTest/Content/Maps/TestMap.umap ]; then
                 echo "MAP_NOT_CREATED"; exit 1
               fi
-              echo "=== render verification screenshots (best effort) ==="
-              mkdir -p /work/shots
-              if command -v xvfb-run >/dev/null 2>&1; then XVFB="xvfb-run -a -s -screen 0 1280x720x24"; else XVFB=""; echo "no xvfb-run, trying RenderOffScreen directly"; fi
-              timeout 900 $XVFB $UE/Engine/Binaries/Linux/UnrealEditor /work/GameTest/GameTest.uproject                 -ExecutePythonScript=/work/tools/take_shots.py                 -RenderOffScreen -unattended -nopause -nosplash -stdout -FullStdOutLogOutput 2>&1 | tee /work/shots.log | tail -40
-              echo "SHOTS_EXIT=${PIPESTATUS[0]}"
-              ls -lh /work/shots/ 2>/dev/null || echo "SHOTS_NONE"
-              grep -E "SHOT_OK|SHOT_FAIL|TAKE_SHOTS" /work/shots.log 2>/dev/null | head -20 || true
               echo "=== InstalledPlatforms before ==="
               grep -A 12 "InstalledPlatforms" $UE/Engine/Config/BaseEngine.ini | head -20
               echo "=== Android dirs in image ==="
@@ -206,7 +218,7 @@ jobs:
           exit $DOCKER_EXIT
 
       - name: Publish APK to GitHub Release
-        if: always()
+        if: steps.package.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -257,6 +269,7 @@ jobs:
           echo "=== df before cache save ==="; df -h /
 
       - name: Save compile cache
+        id: savecache
         if: always()
         uses: actions/cache/save@v4
         with:
@@ -268,7 +281,7 @@ jobs:
 
 
       - name: Delete old compile caches (keep latest only)
-        if: always()
+        if: steps.savecache.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
